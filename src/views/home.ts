@@ -1,13 +1,20 @@
+import { formatCardDebugLine } from '../debug';
 import { iconEdit, iconPlay, iconPlus, iconSearch, iconVolume } from '../icons';
 import { isSpeechSupported, speakEnglish } from '../speech';
-import type { Card } from '../types';
+import { formatShortDueLabel, getDueCards } from '../srs';
+import type { Card, TrainingMode } from '../types';
 import { el } from '../utils';
 
 export interface HomeViewCallbacks {
   onCreateClick: () => void;
   onEditClick: (card: Card) => void;
-  onStartTraining: () => void;
+  onStartTraining: (mode: TrainingMode) => void;
   onSearchChange: (query: string) => void;
+}
+
+export interface HomeViewOptions {
+  now: number;
+  debugEnabled: boolean;
 }
 
 function createAudioButton(text: string, label: string, compact = false): HTMLButtonElement {
@@ -35,7 +42,11 @@ function createAudioButton(text: string, label: string, compact = false): HTMLBu
   return btn;
 }
 
-function renderCardRow(card: Card, onEditClick: (card: Card) => void): HTMLLIElement {
+function renderCardRow(
+  card: Card,
+  onEditClick: (card: Card) => void,
+  options: HomeViewOptions,
+): HTMLLIElement {
   const speechAvailable = isSpeechSupported();
 
   const wordLine = el(
@@ -69,9 +80,25 @@ function renderCardRow(card: Card, onEditClick: (card: Card) => void): HTMLLIEle
       )
     : null;
 
+  const debugLine = options.debugEnabled
+    ? el('p', {
+        className: 'card-row__debug',
+        text: formatCardDebugLine(card, options.now),
+      })
+    : null;
+
+  const dueLabel = formatShortDueLabel(card, options.now);
+
   const actions = el(
     'div',
     { className: 'card-row__actions' },
+    dueLabel
+      ? el('span', {
+          className: 'card-row__due',
+          text: dueLabel,
+          attrs: { title: 'Próxima revisão agendada' },
+        })
+      : null,
     speechAvailable ? createAudioButton(card.word, 'Ouvir palavra') : null,
     el(
       'button',
@@ -93,7 +120,7 @@ function renderCardRow(card: Card, onEditClick: (card: Card) => void): HTMLLIEle
   return el(
     'li',
     { className: 'card-row' },
-    el('div', { className: 'card-row__content' }, wordLine, sentenceBlock),
+    el('div', { className: 'card-row__content' }, wordLine, sentenceBlock, debugLine),
     actions,
   );
 }
@@ -102,8 +129,38 @@ export function renderHomeView(
   cards: Card[],
   searchQuery: string,
   callbacks: HomeViewCallbacks,
+  options: HomeViewOptions,
 ): HTMLElement {
   const hasCards = cards.length > 0;
+  const dueCount = getDueCards(cards, options.now).length;
+
+  const trainButton = hasCards
+    ? dueCount > 0
+      ? el(
+          'button',
+          {
+            className: 'btn btn--primary',
+            attrs: { type: 'button' },
+            on: { click: () => callbacks.onStartTraining('due') },
+          },
+          iconPlay(13),
+          el('span', { text: 'Treinar' }),
+          el('span', { className: 'btn__badge', text: String(dueCount) }),
+        )
+      : el(
+          'button',
+          {
+            className: 'btn btn--ghost',
+            attrs: {
+              type: 'button',
+              title: 'Todos os cards revisados hoje. Clique para praticar todos mesmo assim.',
+            },
+            on: { click: () => callbacks.onStartTraining('all') },
+          },
+          iconPlay(13),
+          el('span', { text: 'Praticar todos' }),
+        )
+    : null;
 
   const headerActions = el(
     'div',
@@ -118,18 +175,7 @@ export function renderHomeView(
       iconPlus(15),
       el('span', { text: 'Novo card' }),
     ),
-    hasCards
-      ? el(
-          'button',
-          {
-            className: 'btn btn--primary',
-            attrs: { type: 'button' },
-            on: { click: callbacks.onStartTraining },
-          },
-          iconPlay(13),
-          el('span', { text: 'Treinar' }),
-        )
-      : null,
+    trainButton,
   );
 
   const header = el(
@@ -203,7 +249,7 @@ export function renderHomeView(
       const list = el(
         'ul',
         { className: 'card-list' },
-        ...filtered.map((card) => renderCardRow(card, callbacks.onEditClick)),
+        ...filtered.map((card) => renderCardRow(card, callbacks.onEditClick, options)),
       );
       listContainer.appendChild(list);
     };

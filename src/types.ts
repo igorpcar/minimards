@@ -1,3 +1,11 @@
+export interface CardSrs {
+  repetitions: number;
+  intervalDays: number;
+  easeFactor: number;
+  nextReviewAt: number;
+  lastReviewedAt?: number;
+}
+
 export interface Card {
   id: string;
   word: string;
@@ -6,6 +14,7 @@ export interface Card {
   sentenceTranslation?: string;
   createdAt: number;
   updatedAt: number;
+  srs?: CardSrs;
 }
 
 export interface CardInput {
@@ -17,9 +26,14 @@ export interface CardInput {
 
 export type AppView = 'home' | 'training';
 
+export type TrainingMode = 'due' | 'all';
+
 export interface TrainingState {
+  mode: TrainingMode;
   queue: Card[];
-  currentIndex: number;
+  totalCount: number;
+  completedCount: number;
+  lapsedIds: string[];
   revealed: boolean;
   finished: boolean;
 }

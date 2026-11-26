@@ -1,3 +1,4 @@
+import { renderTrainingDebugPanel } from '../debug';
 import { iconVolume } from '../icons';
 import { isSpeechSupported, speakEnglish, stopSpeaking } from '../speech';
 import type { TrainingState } from '../types';
@@ -6,8 +7,13 @@ import { el } from '../utils';
 export interface TrainingViewCallbacks {
   onReveal: () => void;
   onAnswer: (remembered: boolean) => void;
-  onRestart: () => void;
+  onPracticeAll: () => void;
   onExit: () => void;
+}
+
+export interface TrainingViewOptions {
+  now: number;
+  debugEnabled: boolean;
 }
 
 function createSpeakButton(text: string, label: string, subtle = false): HTMLButtonElement {
@@ -37,9 +43,11 @@ function createSpeakButton(text: string, label: string, subtle = false): HTMLBut
 
 export function renderTrainingView(
   state: TrainingState,
+  nextSessionHint: string | null,
   callbacks: TrainingViewCallbacks,
+  options: TrainingViewOptions,
 ): { element: HTMLElement; cleanup: () => void } {
-  const currentCard = state.queue[state.currentIndex];
+  const currentCard = state.queue[0];
   const speechAvailable = isSpeechSupported();
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -55,7 +63,7 @@ export function renderTrainingView(
     if (state.finished || !currentCard) {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        callbacks.onRestart();
+        callbacks.onExit();
       }
       return;
     }
@@ -95,7 +103,7 @@ export function renderTrainingView(
 
   const progressText = state.finished
     ? ''
-    : `${state.currentIndex + 1} / ${state.queue.length}`;
+    : `${Math.min(state.completedCount + 1, state.totalCount)} / ${state.totalCount}`;
 
   const topBar = el(
     'header',
@@ -121,21 +129,28 @@ export function renderTrainingView(
       el(
         'section',
         { className: 'training__done' },
-        el('h1', { className: 'training__done-title', text: 'Sessão concluída' }),
+        el(
+          'div',
+          { className: 'training__done-header' },
+          el('h1', { className: 'training__done-title', text: 'Sessão concluída' }),
+          nextSessionHint
+            ? el('p', { className: 'training__done-hint', text: nextSessionHint })
+            : null,
+        ),
         el(
           'div',
           { className: 'training__done-actions' },
           el('button', {
             className: 'btn btn--ghost',
-            text: 'Voltar',
+            text: 'Praticar todos',
             attrs: { type: 'button' },
-            on: { click: callbacks.onExit },
+            on: { click: callbacks.onPracticeAll },
           }),
           el('button', {
             className: 'btn btn--primary',
-            text: 'Treinar novamente',
+            text: 'Voltar',
             attrs: { type: 'button' },
-            on: { click: callbacks.onRestart },
+            on: { click: callbacks.onExit },
           }),
         ),
       ),
@@ -242,7 +257,14 @@ export function renderTrainingView(
           }),
         );
 
+    const debugPanel = options.debugEnabled
+      ? renderTrainingDebugPanel(state, options.now)
+      : null;
+
     stage.append(cardSurface, controls);
+    if (debugPanel) {
+      stage.appendChild(debugPanel);
+    }
   }
 
   const root = el('div', { className: 'training' }, topBar, stage);

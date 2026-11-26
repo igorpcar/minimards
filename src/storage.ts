@@ -1,4 +1,5 @@
-import type { Card, CardInput } from './types';
+import { DEFAULT_EASE_FACTOR, MAX_EASE_FACTOR, MIN_EASE_FACTOR } from './srs';
+import type { Card, CardInput, CardSrs } from './types';
 import { generateId } from './utils';
 
 const STORAGE_KEY = 'minimards:cards';
@@ -13,6 +14,30 @@ function isValidCard(value: unknown): value is Card {
     (record.sentence === undefined || typeof record.sentence === 'string') &&
     (record.sentenceTranslation === undefined || typeof record.sentenceTranslation === 'string')
   );
+}
+
+function parseCardSrs(value: unknown): CardSrs | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.repetitions !== 'number' ||
+    typeof record.intervalDays !== 'number' ||
+    typeof record.easeFactor !== 'number' ||
+    typeof record.nextReviewAt !== 'number'
+  ) {
+    return undefined;
+  }
+
+  return {
+    repetitions: Math.max(0, Math.floor(record.repetitions)),
+    intervalDays: Math.max(0, Math.round(record.intervalDays)),
+    easeFactor: Math.min(
+      MAX_EASE_FACTOR,
+      Math.max(MIN_EASE_FACTOR, Number.isFinite(record.easeFactor) ? record.easeFactor : DEFAULT_EASE_FACTOR),
+    ),
+    nextReviewAt: record.nextReviewAt,
+    lastReviewedAt: typeof record.lastReviewedAt === 'number' ? record.lastReviewedAt : undefined,
+  };
 }
 
 function normalizeOptionalText(value?: string): string | undefined {
@@ -37,6 +62,7 @@ export function loadCards(): Card[] {
         sentenceTranslation: sentence ? normalizeOptionalText(card.sentenceTranslation) : undefined,
         createdAt: typeof card.createdAt === 'number' ? card.createdAt : now,
         updatedAt: typeof card.updatedAt === 'number' ? card.updatedAt : now,
+        srs: parseCardSrs(card.srs),
       };
     });
   } catch {
@@ -80,6 +106,29 @@ export function updateCard(id: string, input: CardInput): Card[] {
       sentenceTranslation: sentence ? normalizeOptionalText(input.sentenceTranslation) : undefined,
       updatedAt: now,
     };
+  });
+  saveCards(updated);
+  return updated;
+}
+
+export function updateCardSrs(id: string, srs: CardSrs): Card[] {
+  const cards = loadCards();
+  const updated = cards.map((card) => {
+    if (card.id !== id) return card;
+    return {
+      ...card,
+      srs,
+    };
+  });
+  saveCards(updated);
+  return updated;
+}
+
+export function resetAllCardsSrs(): Card[] {
+  const cards = loadCards();
+  const updated = cards.map((card) => {
+    const { srs: _removed, ...rest } = card;
+    return rest;
   });
   saveCards(updated);
   return updated;

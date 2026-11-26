@@ -1,8 +1,25 @@
 import './style.css';
 
+import {
+  createDebugLogEntry,
+  getVirtualNow,
+  IS_DEBUG_FEATURE_ENABLED,
+  loadDebugState,
+  renderDebugDock,
+  saveDebugState,
+  type DebugState,
+} from './debug';
 import { stopSpeaking } from './speech';
-import { createCard, deleteCard, loadCards, updateCard } from './storage';
-import type { AppView, Card, CardInput, TrainingState } from './types';
+import { calculateNextSrs, formatNextSessionHint, getDueCards, reinsertCard } from './srs';
+import {
+  createCard,
+  deleteCard,
+  loadCards,
+  resetAllCardsSrs,
+  updateCard,
+  updateCardSrs,
+} from './storage';
+import type { AppView, Card, CardInput, TrainingMode, TrainingState } from './types';
 import { shuffle } from './utils';
 import { renderCardModal } from './views/cardModal';
 import { renderHomeView } from './views/home';
@@ -21,6 +38,7 @@ interface AppState {
   modalOpen: boolean;
   editingCard: Card | null;
   training: TrainingState | null;
+  debug: DebugState;
 }
 
 const state: AppState = {
@@ -30,6 +48,7 @@ const state: AppState = {
   modalOpen: false,
   editingCard: null,
   training: null,
+  debug: loadDebugState(),
 };
 
 let activeCleanups: Array<() => void> = [];
@@ -41,15 +60,29 @@ function clearActiveCleanups(): void {
   activeCleanups = [];
 }
 
-function startTraining(): void {
+function getNow(): number {
+  return getVirtualNow(state.debug);
+}
+
+function startTraining(requestedMode?: TrainingMode): void {
   if (state.cards.length === 0) return;
+
+  const now = getNow();
+  const dueCards = getDueCards(state.cards, now);
+  const mode: TrainingMode =
+    requestedMode ?? (dueCards.length > 0 ? 'due' : 'all');
+  const pool = mode === 'due' && dueCards.length > 0 ? dueCards : state.cards;
+
   stopSpeaking();
   state.view = 'training';
   state.modalOpen = false;
   state.editingCard = null;
   state.training = {
-    queue: shuffle(state.cards),
-    currentIndex: 0,
+    mode,
+    queue: shuffle(pool),
+    totalCount: pool.length,
+    completedCount: 0,
+    lapsedIds: [],
     revealed: false,
     finished: false,
   };
@@ -72,16 +105,93 @@ function revealCurrentCard(): void {
   render();
 }
 
-function answerCurrentCard(_remembered: boolean): void {
+function answerCurrentCard(remembered: boolean): void {
   if (!state.training || state.training.finished) return;
-  const nextIndex = state.training.currentIndex + 1;
-  const finished = nextIndex >= state.training.queue.length;
-  state.training = {
-    ...state.training,
-    currentIndex: nextIndex,
-    revealed: false,
-    finished,
+  const currentCard = state.training.queue[0];
+  if (!currentCard) return;
+
+  const now = getNow();
+  const hadLapsedInSession = state.training.lapsedIds.includes(currentCard.id);
+  const prevSrs = currentCard.srs;
+  const nextSrs = calculateNextSrs(currentCard, remembered, {
+    hadLapsedInSession,
+    isEarlyPractice: state.training.mode === 'all',
+    now,
+  });
+
+  state.cards = updateCardSrs(currentCard.id, nextSrs);
+  const updatedCard: Card = { ...currentCard, srs: nextSrs };
+  const remaining = state.training.queue.slice(1);
+
+  if (IS_DEBUG_FEATURE_ENABLED && state.debug.enabled) {
+    const entry = createDebugLogEntry(currentCard, prevSrs, nextSrs, remembered);
+    state.debug = {
+      ...state.debug,
+      logs: [entry, ...state.debug.logs].slice(0, 6),
+    };
+  }
+
+  if (remembered) {
+    state.training = {
+      ...state.training,
+      queue: remaining,
+      completedCount: state.training.completedCount + 1,
+      revealed: false,
+      finished: remaining.length === 0,
+    };
+  } else {
+    state.training = {
+      ...state.training,
+      queue: reinsertCard(remaining, updatedCard, 3),
+      lapsedIds: hadLapsedInSession
+        ? state.training.lapsedIds
+        : [...state.training.lapsedIds, currentCard.id],
+      revealed: false,
+      finished: false,
+    };
+  }
+
+  render();
+}
+
+function toggleDebug(): void {
+  state.debug = {
+    ...state.debug,
+    enabled: !state.debug.enabled,
   };
+  saveDebugState(state.debug);
+  render();
+}
+
+function advanceDebugDays(days: number): void {
+  state.debug = {
+    ...state.debug,
+    dayOffset: state.debug.dayOffset + days,
+  };
+  saveDebugState(state.debug);
+  render();
+}
+
+function resetDebugClock(): void {
+  state.debug = {
+    ...state.debug,
+    dayOffset: 0,
+  };
+  saveDebugState(state.debug);
+  render();
+}
+
+function handleResetSrs(): void {
+  stopSpeaking();
+  state.cards = resetAllCardsSrs();
+  state.training = null;
+  state.view = 'home';
+  state.debug = {
+    ...state.debug,
+    dayOffset: 0,
+    logs: [],
+  };
+  saveDebugState(state.debug);
   render();
 }
 
@@ -121,37 +231,66 @@ function render(): void {
   clearActiveCleanups();
   root.replaceChildren();
 
+  const debugActive = IS_DEBUG_FEATURE_ENABLED && state.debug.enabled;
+  document.body.classList.toggle('has-debug-dock', debugActive);
+
+  const now = getNow();
+  const dueCount = getDueCards(state.cards, now).length;
+
   if (state.view === 'training' && state.training) {
-    const trainingView = renderTrainingView(state.training, {
-      onReveal: revealCurrentCard,
-      onAnswer: answerCurrentCard,
-      onRestart: startTraining,
-      onExit: exitTraining,
-    });
+    const nextHint = state.training.finished
+      ? formatNextSessionHint(state.cards, now)
+      : null;
+    const trainingView = renderTrainingView(
+      state.training,
+      nextHint,
+      {
+        onReveal: revealCurrentCard,
+        onAnswer: answerCurrentCard,
+        onPracticeAll: () => startTraining('all'),
+        onExit: exitTraining,
+      },
+      { now, debugEnabled: debugActive },
+    );
     activeCleanups.push(trainingView.cleanup);
     root.appendChild(trainingView.element);
-    return;
+  } else {
+    const homeView = renderHomeView(
+      state.cards,
+      state.searchQuery,
+      {
+        onCreateClick: openCreateModal,
+        onEditClick: openEditModal,
+        onStartTraining: (mode) => startTraining(mode),
+        onSearchChange: (query) => {
+          state.searchQuery = query;
+        },
+      },
+      { now, debugEnabled: debugActive },
+    );
+    root.appendChild(homeView);
+
+    if (state.modalOpen) {
+      const modal = renderCardModal(state.editingCard, {
+        onSave: handleSaveCard,
+        onDelete: handleDeleteCard,
+        onClose: closeModal,
+      });
+      activeCleanups.push(modal.cleanup);
+      root.appendChild(modal.element);
+      modal.focus();
+    }
   }
 
-  const homeView = renderHomeView(state.cards, state.searchQuery, {
-    onCreateClick: openCreateModal,
-    onEditClick: openEditModal,
-    onStartTraining: startTraining,
-    onSearchChange: (query) => {
-      state.searchQuery = query;
-    },
-  });
-  root.appendChild(homeView);
-
-  if (state.modalOpen) {
-    const modal = renderCardModal(state.editingCard, {
-      onSave: handleSaveCard,
-      onDelete: handleDeleteCard,
-      onClose: closeModal,
-    });
-    activeCleanups.push(modal.cleanup);
-    root.appendChild(modal.element);
-    modal.focus();
+  if (IS_DEBUG_FEATURE_ENABLED) {
+    root.appendChild(
+      renderDebugDock(state.debug, dueCount, state.cards.length, {
+        onToggle: toggleDebug,
+        onAdvanceDays: advanceDebugDays,
+        onResetClock: resetDebugClock,
+        onResetSrs: handleResetSrs,
+      }),
+    );
   }
 }
 
