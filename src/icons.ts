@@ -1,0 +1,67 @@
+function svgIcon(paths: string, size = 16): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = paths;
+  return svg;
+}
+
+export function iconVolume(size = 16): SVGSVGElement {
+  return svgIcon(
+    '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+      '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>' +
+      '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>',
+    size,
+  );
+}
+
+export function iconPlus(size = 16): SVGSVGElement {
+  return svgIcon(
+    '<line x1="12" y1="5" x2="12" y2="19"></line>' +
+      '<line x1="5" y1="12" x2="19" y2="12"></line>',
+    size,
+  );
+}
+
+export function iconPlay(size = 15): SVGSVGElement {
+  return svgIcon('<polygon points="6 4 20 12 6 20 6 4"></polygon>', size);
+}
+
+export function iconEdit(size = 15): SVGSVGElement {
+  return svgIcon(
+    '<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>',
+    size,
+  );
+}
+
+export function iconClose(size = 16): SVGSVGElement {
+  return svgIcon(
+    '<line x1="18" y1="6" x2="6" y2="18"></line>' +
+      '<line x1="6" y1="6" x2="18" y2="18"></line>',
+    size,
+  );
+}
+
+export function iconTrash(size = 15): SVGSVGElement {
+  return svgIcon(
+    '<polyline points="3 6 5 6 21 6"></polyline>' +
+      '<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>',
+    size,
+  );
+}
+
+export function iconSearch(size = 15): SVGSVGElement {
+  return svgIcon(
+    '<circle cx="11" cy="11" r="8"></circle>' +
+      '<line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+    size,
+  );
+}
