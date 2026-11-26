@@ -9,6 +9,7 @@ import {
   saveDebugState,
   type DebugState,
 } from './debug';
+import { clearGistConfig, connectGist, loadGistConfig, syncWithGist } from './gistSync';
 import { stopSpeaking } from './speech';
 import { calculateNextSrs, formatNextSessionHint, getDueCards, reinsertCard } from './srs';
 import {
@@ -19,10 +20,11 @@ import {
   updateCard,
   updateCardSrs,
 } from './storage';
-import type { AppView, Card, CardInput, TrainingMode, TrainingState } from './types';
+import type { AppView, Card, CardInput, SyncState, TrainingMode, TrainingState } from './types';
 import { shuffle } from './utils';
 import { renderCardModal } from './views/cardModal';
 import { renderHomeView } from './views/home';
+import { renderSyncModal } from './views/syncModal';
 import { renderTrainingView } from './views/training';
 
 const rootElement = document.querySelector<HTMLDivElement>('#app');
@@ -31,27 +33,42 @@ if (!rootElement) {
 }
 const root: HTMLDivElement = rootElement;
 
+const SYNC_DEBOUNCE_MS = 1500;
+
 interface AppState {
   cards: Card[];
   view: AppView;
   searchQuery: string;
-  modalOpen: boolean;
+  cardModalOpen: boolean;
+  syncModalOpen: boolean;
   editingCard: Card | null;
   training: TrainingState | null;
   debug: DebugState;
+  sync: SyncState;
 }
+
+const initialGistConfig = loadGistConfig();
 
 const state: AppState = {
   cards: loadCards(),
   view: 'home',
   searchQuery: '',
-  modalOpen: false,
+  cardModalOpen: false,
+  syncModalOpen: false,
   editingCard: null,
   training: null,
   debug: loadDebugState(),
+  sync: {
+    config: initialGistConfig,
+    status: initialGistConfig ? 'idle' : 'disconnected',
+    error: null,
+    dirty: false,
+  },
 };
 
 let activeCleanups: Array<() => void> = [];
+let syncDebounceTimer: number | null = null;
+let syncInFlight = false;
 
 function clearActiveCleanups(): void {
   for (const fn of activeCleanups) {
@@ -64,18 +81,134 @@ function getNow(): number {
   return getVirtualNow(state.debug);
 }
 
+function shouldRenderSyncStatus(): boolean {
+  // Evita re-renderizar durante o treino ou edição de card para não interromper animações/digitação
+  if (state.view === 'training') return false;
+  if (state.cardModalOpen) return false;
+  return true;
+}
+
+function cancelScheduledSync(): void {
+  if (syncDebounceTimer !== null) {
+    window.clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = null;
+  }
+}
+
+async function runSync(): Promise<void> {
+  const config = state.sync.config;
+  if (!config) return;
+
+  cancelScheduledSync();
+
+  if (syncInFlight) {
+    state.sync = { ...state.sync, dirty: true };
+    return;
+  }
+
+  syncInFlight = true;
+  state.sync = {
+    ...state.sync,
+    status: 'syncing',
+    error: null,
+    dirty: false,
+  };
+  if (shouldRenderSyncStatus()) render();
+
+  try {
+    const result = await syncWithGist(config);
+    state.cards = result.cards;
+    state.sync = {
+      ...state.sync,
+      config: result.config,
+      status: 'idle',
+      error: null,
+    };
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : 'Erro desconhecido ao sincronizar com o GitHub.';
+    state.sync = {
+      ...state.sync,
+      status: 'error',
+      error: message,
+    };
+  } finally {
+    syncInFlight = false;
+    if (shouldRenderSyncStatus()) render();
+
+    if (state.sync.dirty && state.sync.config && state.sync.status !== 'error') {
+      scheduleSync(400);
+    }
+  }
+}
+
+function scheduleSync(delayMs = SYNC_DEBOUNCE_MS): void {
+  if (!state.sync.config) return;
+  state.sync = { ...state.sync, dirty: true };
+  cancelScheduledSync();
+  syncDebounceTimer = window.setTimeout(() => {
+    syncDebounceTimer = null;
+    void runSync();
+  }, delayMs);
+}
+
+async function handleConnectGist(token: string, gistId: string): Promise<void> {
+  cancelScheduledSync();
+  syncInFlight = true;
+  state.sync = {
+    ...state.sync,
+    status: 'syncing',
+    error: null,
+  };
+  render();
+
+  try {
+    const result = await connectGist(token, gistId);
+    state.cards = result.cards;
+    state.sync = {
+      config: result.config,
+      status: 'idle',
+      error: null,
+      dirty: false,
+    };
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : 'Não foi possível conectar ao GitHub Gist.';
+    state.sync = {
+      ...state.sync,
+      status: state.sync.config ? 'error' : 'disconnected',
+      error: message,
+    };
+  } finally {
+    syncInFlight = false;
+    render();
+  }
+}
+
+function handleDisconnectGist(): void {
+  cancelScheduledSync();
+  clearGistConfig();
+  state.sync = {
+    config: null,
+    status: 'disconnected',
+    error: null,
+    dirty: false,
+  };
+  render();
+}
+
 function startTraining(requestedMode?: TrainingMode): void {
   if (state.cards.length === 0) return;
 
   const now = getNow();
   const dueCards = getDueCards(state.cards, now);
-  const mode: TrainingMode =
-    requestedMode ?? (dueCards.length > 0 ? 'due' : 'all');
+  const mode: TrainingMode = requestedMode ?? (dueCards.length > 0 ? 'due' : 'all');
   const pool = mode === 'due' && dueCards.length > 0 ? dueCards : state.cards;
 
   stopSpeaking();
   state.view = 'training';
-  state.modalOpen = false;
+  state.cardModalOpen = false;
+  state.syncModalOpen = false;
   state.editingCard = null;
   state.training = {
     mode,
@@ -94,6 +227,9 @@ function exitTraining(): void {
   state.view = 'home';
   state.training = null;
   render();
+  if (state.sync.config && state.sync.dirty) {
+    void runSync();
+  }
 }
 
 function revealCurrentCard(): void {
@@ -131,13 +267,15 @@ function answerCurrentCard(remembered: boolean): void {
     };
   }
 
+  let finished = false;
   if (remembered) {
+    finished = remaining.length === 0;
     state.training = {
       ...state.training,
       queue: remaining,
       completedCount: state.training.completedCount + 1,
       revealed: false,
-      finished: remaining.length === 0,
+      finished,
     };
   } else {
     state.training = {
@@ -149,6 +287,12 @@ function answerCurrentCard(remembered: boolean): void {
       revealed: false,
       finished: false,
     };
+  }
+
+  if (finished && state.sync.config) {
+    void runSync();
+  } else {
+    scheduleSync();
   }
 
   render();
@@ -192,38 +336,58 @@ function handleResetSrs(): void {
     logs: [],
   };
   saveDebugState(state.debug);
+  scheduleSync(600);
   render();
 }
 
 function openCreateModal(): void {
   state.editingCard = null;
-  state.modalOpen = true;
+  state.syncModalOpen = false;
+  state.cardModalOpen = true;
   render();
 }
 
 function openEditModal(card: Card): void {
   state.editingCard = card;
-  state.modalOpen = true;
+  state.syncModalOpen = false;
+  state.cardModalOpen = true;
   render();
 }
 
-function closeModal(): void {
-  state.modalOpen = false;
+function closeCardModal(): void {
+  state.cardModalOpen = false;
   state.editingCard = null;
+  render();
+}
+
+function openSyncModal(): void {
+  state.cardModalOpen = false;
+  state.editingCard = null;
+  state.syncModalOpen = true;
+  render();
+}
+
+function closeSyncModal(): void {
+  state.syncModalOpen = false;
+  if (!state.sync.config && state.sync.error) {
+    state.sync = { ...state.sync, error: null };
+  }
   render();
 }
 
 function handleSaveCard(input: CardInput, existingId?: string): void {
   state.cards = existingId ? updateCard(existingId, input) : createCard(input);
-  state.modalOpen = false;
+  state.cardModalOpen = false;
   state.editingCard = null;
+  scheduleSync(800);
   render();
 }
 
 function handleDeleteCard(id: string): void {
   state.cards = deleteCard(id);
-  state.modalOpen = false;
+  state.cardModalOpen = false;
   state.editingCard = null;
+  scheduleSync(800);
   render();
 }
 
@@ -262,19 +426,30 @@ function render(): void {
         onCreateClick: openCreateModal,
         onEditClick: openEditModal,
         onStartTraining: (mode) => startTraining(mode),
+        onOpenSync: openSyncModal,
         onSearchChange: (query) => {
           state.searchQuery = query;
         },
       },
-      { now, debugEnabled: debugActive },
+      { now, debugEnabled: debugActive, sync: state.sync },
     );
     root.appendChild(homeView);
 
-    if (state.modalOpen) {
+    if (state.cardModalOpen) {
       const modal = renderCardModal(state.editingCard, {
         onSave: handleSaveCard,
         onDelete: handleDeleteCard,
-        onClose: closeModal,
+        onClose: closeCardModal,
+      });
+      activeCleanups.push(modal.cleanup);
+      root.appendChild(modal.element);
+      modal.focus();
+    } else if (state.syncModalOpen) {
+      const modal = renderSyncModal(state.sync, {
+        onConnect: handleConnectGist,
+        onSyncNow: runSync,
+        onDisconnect: handleDisconnectGist,
+        onClose: closeSyncModal,
       });
       activeCleanups.push(modal.cleanup);
       root.appendChild(modal.element);
@@ -294,4 +469,14 @@ function render(): void {
   }
 }
 
+window.addEventListener('online', () => {
+  if (state.sync.config && (state.sync.dirty || state.sync.status === 'error')) {
+    void runSync();
+  }
+});
+
 render();
+
+if (state.sync.config) {
+  void runSync();
+}

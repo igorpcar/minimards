@@ -570,6 +570,111 @@ textarea:focus-visible {
   gap: 8px;
 }
 
+/* Sync button & modal */
+.sync-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+}
+
+.sync-btn.is-syncing {
+  color: var(--text);
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+.sync-btn__dot {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bg);
+}
+
+.sync-btn.is-connected .sync-btn__dot {
+  background-color: var(--good-solid);
+}
+
+.sync-btn.is-error .sync-btn__dot {
+  background-color: var(--bad-solid);
+}
+
+.sync-desc,
+.sync-note {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.sync-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+  transition: text-decoration-color 140ms ease;
+}
+
+.sync-link:hover {
+  text-decoration-color: var(--text);
+}
+
+.sync-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+}
+
+.sync-summary__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-summary__state {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.sync-summary__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.sync-summary__id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.sync-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.sync-status-dot--good {
+  background-color: var(--good-solid);
+}
+
+.sync-status-dot--bad {
+  background-color: var(--bad-solid);
+}
+
+.sync-status-dot--syncing {
+  background-color: var(--text-muted);
+  animation: pulse 1s ease-in-out infinite;
+}
+
 /* Training view — ultra minimalist with green/red tactile feedback */
 .training {
   position: relative;

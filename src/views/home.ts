@@ -1,20 +1,22 @@
 import { formatCardDebugLine } from '../debug';
-import { iconEdit, iconPlay, iconPlus, iconSearch, iconVolume } from '../icons';
+import { iconCloud, iconEdit, iconPlay, iconPlus, iconSearch, iconVolume } from '../icons';
 import { isSpeechSupported, speakEnglish } from '../speech';
 import { formatShortDueLabel, getDueCards } from '../srs';
-import type { Card, TrainingMode } from '../types';
+import type { Card, SyncState, TrainingMode } from '../types';
 import { el } from '../utils';
 
 export interface HomeViewCallbacks {
   onCreateClick: () => void;
   onEditClick: (card: Card) => void;
   onStartTraining: (mode: TrainingMode) => void;
+  onOpenSync: () => void;
   onSearchChange: (query: string) => void;
 }
 
 export interface HomeViewOptions {
   now: number;
   debugEnabled: boolean;
+  sync: SyncState;
 }
 
 function createAudioButton(text: string, label: string, compact = false): HTMLButtonElement {
@@ -162,9 +164,46 @@ export function renderHomeView(
         )
     : null;
 
+  const syncTitle =
+    options.sync.status === 'syncing'
+      ? 'Sincronizando com GitHub Gist...'
+      : options.sync.status === 'error'
+        ? 'Erro na sincronização com GitHub Gist'
+        : options.sync.status === 'idle'
+          ? 'Sincronizado com GitHub Gist'
+          : 'Sincronizar com GitHub Gist';
+
+  const syncClass = [
+    'icon-btn',
+    'sync-btn',
+    options.sync.status === 'syncing' ? 'is-syncing' : '',
+    options.sync.status === 'idle' ? 'is-connected' : '',
+    options.sync.status === 'error' ? 'is-error' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const syncButton = el(
+    'button',
+    {
+      className: syncClass,
+      attrs: {
+        type: 'button',
+        'aria-label': syncTitle,
+        title: syncTitle,
+      },
+      on: { click: callbacks.onOpenSync },
+    },
+    iconCloud(16),
+    options.sync.status === 'idle' || options.sync.status === 'error'
+      ? el('span', { className: 'sync-btn__dot', attrs: { 'aria-hidden': 'true' } })
+      : null,
+  );
+
   const headerActions = el(
     'div',
     { className: 'header__actions' },
+    syncButton,
     el(
       'button',
       {
