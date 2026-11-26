@@ -164,14 +164,24 @@ export function renderTrainingView(
           currentCard.sentence
             ? el(
                 'div',
-                { className: 'flashcard__sentence-row' },
-                el('p', {
-                  className: 'flashcard__sentence',
-                  text: currentCard.sentence,
-                  attrs: { lang: 'en' },
-                }),
-                speechAvailable
-                  ? createSpeakButton(currentCard.sentence, 'Ouvir frase (S)', true)
+                { className: 'flashcard__sentence-block' },
+                el(
+                  'div',
+                  { className: 'flashcard__sentence-row' },
+                  el('p', {
+                    className: 'flashcard__sentence',
+                    text: currentCard.sentence,
+                    attrs: { lang: 'en' },
+                  }),
+                  speechAvailable
+                    ? createSpeakButton(currentCard.sentence, 'Ouvir frase (S)', true)
+                    : null,
+                ),
+                currentCard.sentenceTranslation
+                  ? el('p', {
+                      className: 'flashcard__sentence-translation',
+                      text: currentCard.sentenceTranslation,
+                    })
                   : null,
               )
             : null,

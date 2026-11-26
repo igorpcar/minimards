@@ -3,6 +3,7 @@ export interface Card {
   word: string;
   translation: string;
   sentence?: string;
+  sentenceTranslation?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -11,6 +12,7 @@ export interface CardInput {
   word: string;
   translation: string;
   sentence?: string;
+  sentenceTranslation?: string;
 }
 
 export type AppView = 'home' | 'training';

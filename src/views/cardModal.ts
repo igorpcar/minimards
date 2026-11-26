@@ -1,4 +1,5 @@
 import { iconClose, iconTrash } from '../icons';
+import { translateEnToPt, type TranslationResult } from '../translate';
 import type { Card, CardInput } from '../types';
 import { el } from '../utils';
 
@@ -6,6 +7,127 @@ export interface CardModalCallbacks {
   onSave: (input: CardInput, existingId?: string) => void;
   onDelete?: (id: string) => void;
   onClose: () => void;
+}
+
+interface SuggestionController {
+  container: HTMLElement;
+  trigger: (sourceText: string) => void;
+  syncSelection: () => void;
+  cleanup: () => void;
+}
+
+function createSuggestionController(options: {
+  targetInput: HTMLInputElement | HTMLTextAreaElement;
+  includeAlternatives: boolean;
+  delayMs: number;
+  multiline?: boolean;
+}): SuggestionController {
+  const { targetInput, includeAlternatives, delayMs, multiline = false } = options;
+  const container = el('div', {
+    className: multiline ? 'suggestion-bar suggestion-bar--multiline' : 'suggestion-bar',
+    attrs: { hidden: true, 'aria-live': 'polite' },
+  });
+
+  let debounceTimer: number | null = null;
+  let abortController: AbortController | null = null;
+  let lastResult: TranslationResult | null = null;
+  let requestId = 0;
+
+  const cancelPending = () => {
+    if (debounceTimer !== null) {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+  };
+
+  const renderSuggestions = (result: TranslationResult) => {
+    lastResult = result;
+    const suggestion = [result.primary, ...result.alternatives].join(', ');
+    const isApplied = targetInput.value.trim().toLowerCase() === suggestion.toLowerCase();
+
+    container.replaceChildren(
+      el('span', { className: 'suggestion-bar__label', text: 'Sugestão:' }),
+      el('button', {
+        className: isApplied ? 'suggestion-chip is-applied' : 'suggestion-chip',
+        text: suggestion,
+        attrs: {
+          type: 'button',
+          title: 'Clique para usar esta tradução',
+        },
+        on: {
+          click: () => {
+            targetInput.value = suggestion;
+            targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+            targetInput.focus();
+            renderSuggestions(result);
+          },
+        },
+      }),
+    );
+    container.hidden = false;
+  };
+
+  const syncSelection = () => {
+    if (lastResult && !container.hidden) {
+      renderSuggestions(lastResult);
+    }
+  };
+
+  const trigger = (sourceText: string) => {
+    cancelPending();
+    const cleaned = sourceText.trim();
+
+    if (cleaned.length < 2) {
+      lastResult = null;
+      container.replaceChildren();
+      container.hidden = true;
+      return;
+    }
+
+    const currentRequest = ++requestId;
+    debounceTimer = window.setTimeout(() => {
+      debounceTimer = null;
+      abortController = new AbortController();
+
+      container.replaceChildren(
+        el('span', { className: 'suggestion-bar__status', text: 'Buscando tradução...' }),
+      );
+      container.hidden = false;
+
+      void translateEnToPt(cleaned, {
+        includeAlternatives,
+        signal: abortController.signal,
+      })
+        .then((result) => {
+          if (currentRequest !== requestId) return;
+          if (!result) {
+            lastResult = null;
+            container.replaceChildren();
+            container.hidden = true;
+            return;
+          }
+          renderSuggestions(result);
+        })
+        .catch((error: unknown) => {
+          if (currentRequest !== requestId) return;
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+          lastResult = null;
+          container.replaceChildren();
+          container.hidden = true;
+        });
+    }, delayMs);
+  };
+
+  return {
+    container,
+    trigger,
+    syncSelection,
+    cleanup: cancelPending,
+  };
 }
 
 export function renderCardModal(
@@ -57,6 +179,71 @@ export function renderCardModal(
   });
   sentenceInput.value = card?.sentence ?? '';
 
+  const sentenceTranslationInput = el('textarea', {
+    className: 'field__input field__textarea',
+    attrs: {
+      id: 'card-sentence-translation',
+      name: 'sentenceTranslation',
+      rows: '2',
+      lang: 'pt-BR',
+      placeholder: 'ex: Ela permaneceu resiliente em todos os desafios.',
+    },
+  });
+  sentenceTranslationInput.value = card?.sentenceTranslation ?? '';
+
+  const wordSuggestion = createSuggestionController({
+    targetInput: translationInput,
+    includeAlternatives: true,
+    delayMs: 420,
+  });
+
+  const sentenceSuggestion = createSuggestionController({
+    targetInput: sentenceTranslationInput,
+    includeAlternatives: false,
+    delayMs: 520,
+    multiline: true,
+  });
+
+  const sentenceTranslationField = el(
+    'div',
+    {
+      className: 'field field--nested',
+      attrs: {
+        hidden: !card?.sentence && !card?.sentenceTranslation,
+      },
+    },
+    el(
+      'label',
+      { className: 'field__label', attrs: { for: 'card-sentence-translation' } },
+      'Tradução da frase ',
+      el('span', { className: 'field__optional', text: '(opcional)' }),
+    ),
+    sentenceTranslationInput,
+    sentenceSuggestion.container,
+  );
+
+  wordInput.addEventListener('input', () => {
+    wordSuggestion.trigger(wordInput.value);
+  });
+
+  translationInput.addEventListener('input', () => {
+    wordSuggestion.syncSelection();
+  });
+
+  sentenceInput.addEventListener('input', () => {
+    const hasSentence = sentenceInput.value.trim().length > 0;
+    sentenceTranslationField.hidden = !hasSentence;
+    sentenceSuggestion.trigger(sentenceInput.value);
+  });
+
+  sentenceTranslationInput.addEventListener('input', () => {
+    sentenceSuggestion.syncSelection();
+  });
+
+  if (card?.sentence && !card.sentenceTranslation) {
+    sentenceSuggestion.trigger(card.sentence);
+  }
+
   const errorText = el('p', {
     className: 'form-error',
     attrs: { role: 'alert', hidden: true },
@@ -106,6 +293,7 @@ export function renderCardModal(
           const word = wordInput.value.trim();
           const translation = translationInput.value.trim();
           const sentence = sentenceInput.value.trim();
+          const sentenceTranslation = sentenceTranslationInput.value.trim();
 
           if (!word || !translation) {
             errorText.textContent = 'Preencha a palavra e a tradução.';
@@ -120,6 +308,7 @@ export function renderCardModal(
               word,
               translation,
               sentence: sentence || undefined,
+              sentenceTranslation: sentence && sentenceTranslation ? sentenceTranslation : undefined,
             },
             card?.id,
           );
@@ -141,6 +330,7 @@ export function renderCardModal(
         attrs: { for: 'card-translation' },
       }),
       translationInput,
+      wordSuggestion.container,
     ),
     el(
       'div',
@@ -153,6 +343,7 @@ export function renderCardModal(
       ),
       sentenceInput,
     ),
+    sentenceTranslationField,
     errorText,
     el(
       'div',
@@ -225,6 +416,8 @@ export function renderCardModal(
     element: backdrop,
     cleanup: () => {
       window.removeEventListener('keydown', handleKeyDown);
+      wordSuggestion.cleanup();
+      sentenceSuggestion.cleanup();
     },
     focus: () => {
       wordInput.focus();

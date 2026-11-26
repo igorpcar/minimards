@@ -46,16 +46,26 @@ function renderCardRow(card: Card, onEditClick: (card: Card) => void): HTMLLIEle
     el('span', { className: 'card-row__translation', text: card.translation }),
   );
 
-  const sentenceLine = card.sentence
+  const sentenceBlock = card.sentence
     ? el(
         'div',
-        { className: 'card-row__sentence-line' },
-        el('p', {
-          className: 'card-row__sentence',
-          text: card.sentence,
-          attrs: { lang: 'en' },
-        }),
-        speechAvailable ? createAudioButton(card.sentence, 'Ouvir frase', true) : null,
+        { className: 'card-row__sentence-block' },
+        el(
+          'div',
+          { className: 'card-row__sentence-line' },
+          el('p', {
+            className: 'card-row__sentence',
+            text: card.sentence,
+            attrs: { lang: 'en' },
+          }),
+          speechAvailable ? createAudioButton(card.sentence, 'Ouvir frase', true) : null,
+        ),
+        card.sentenceTranslation
+          ? el('p', {
+              className: 'card-row__sentence-translation',
+              text: card.sentenceTranslation,
+            })
+          : null,
       )
     : null;
 
@@ -83,7 +93,7 @@ function renderCardRow(card: Card, onEditClick: (card: Card) => void): HTMLLIEle
   return el(
     'li',
     { className: 'card-row' },
-    el('div', { className: 'card-row__content' }, wordLine, sentenceLine),
+    el('div', { className: 'card-row__content' }, wordLine, sentenceBlock),
     actions,
   );
 }
@@ -168,7 +178,8 @@ export function renderHomeView(
             (c) =>
               c.word.toLowerCase().includes(normalized) ||
               c.translation.toLowerCase().includes(normalized) ||
-              (c.sentence?.toLowerCase().includes(normalized) ?? false),
+              (c.sentence?.toLowerCase().includes(normalized) ?? false) ||
+              (c.sentenceTranslation?.toLowerCase().includes(normalized) ?? false),
           )
         : cards;
 

@@ -10,12 +10,13 @@ function isValidCard(value: unknown): value is Card {
     typeof record.id === 'string' &&
     typeof record.word === 'string' &&
     typeof record.translation === 'string' &&
-    (record.sentence === undefined || typeof record.sentence === 'string')
+    (record.sentence === undefined || typeof record.sentence === 'string') &&
+    (record.sentenceTranslation === undefined || typeof record.sentenceTranslation === 'string')
   );
 }
 
-function normalizeSentence(sentence?: string): string | undefined {
-  const trimmed = sentence?.trim();
+function normalizeOptionalText(value?: string): string | undefined {
+  const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
 }
 
@@ -26,14 +27,18 @@ export function loadCards(): Card[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     const now = Date.now();
-    return parsed.filter(isValidCard).map((card) => ({
-      id: card.id,
-      word: card.word.trim(),
-      translation: card.translation.trim(),
-      sentence: normalizeSentence(card.sentence),
-      createdAt: typeof card.createdAt === 'number' ? card.createdAt : now,
-      updatedAt: typeof card.updatedAt === 'number' ? card.updatedAt : now,
-    }));
+    return parsed.filter(isValidCard).map((card) => {
+      const sentence = normalizeOptionalText(card.sentence);
+      return {
+        id: card.id,
+        word: card.word.trim(),
+        translation: card.translation.trim(),
+        sentence,
+        sentenceTranslation: sentence ? normalizeOptionalText(card.sentenceTranslation) : undefined,
+        createdAt: typeof card.createdAt === 'number' ? card.createdAt : now,
+        updatedAt: typeof card.updatedAt === 'number' ? card.updatedAt : now,
+      };
+    });
   } catch {
     return [];
   }
@@ -46,11 +51,13 @@ export function saveCards(cards: Card[]): void {
 export function createCard(input: CardInput): Card[] {
   const cards = loadCards();
   const now = Date.now();
+  const sentence = normalizeOptionalText(input.sentence);
   const nextCard: Card = {
     id: generateId(),
     word: input.word.trim(),
     translation: input.translation.trim(),
-    sentence: normalizeSentence(input.sentence),
+    sentence,
+    sentenceTranslation: sentence ? normalizeOptionalText(input.sentenceTranslation) : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -62,13 +69,15 @@ export function createCard(input: CardInput): Card[] {
 export function updateCard(id: string, input: CardInput): Card[] {
   const cards = loadCards();
   const now = Date.now();
+  const sentence = normalizeOptionalText(input.sentence);
   const updated = cards.map((card) => {
     if (card.id !== id) return card;
     return {
       ...card,
       word: input.word.trim(),
       translation: input.translation.trim(),
-      sentence: normalizeSentence(input.sentence),
+      sentence,
+      sentenceTranslation: sentence ? normalizeOptionalText(input.sentenceTranslation) : undefined,
       updatedAt: now,
     };
   });
