@@ -117,11 +117,24 @@ textarea:focus-visible {
   margin-bottom: 40px;
 }
 
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand__logo {
+  display: block;
+  flex-shrink: 0;
+}
+
 .brand__name {
   margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
+  font-family: 'Nanum Gothic', var(--font-sans);
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
 
 .header__actions {

@@ -1,5 +1,5 @@
 import { formatCardDebugLine } from '../debug';
-import { iconEdit, iconPlay, iconPlus, iconSearch, iconVolume } from '../icons';
+import { iconBrandLogo, iconEdit, iconPlay, iconPlus, iconSearch, iconVolume } from '../icons';
 import { isSpeechSupported, speakEnglish } from '../speech';
 import { formatShortDueLabel, getDueCards } from '../srs';
 import type { Card, TrainingMode } from '../types';
@@ -184,6 +184,7 @@ export function renderHomeView(
     el(
       'div',
       { className: 'brand' },
+      iconBrandLogo(28),
       el('h1', { className: 'brand__name', text: 'minimards' }),
     ),
     headerActions,

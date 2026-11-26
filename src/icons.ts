@@ -65,3 +65,21 @@ export function iconSearch(size = 15): SVGSVGElement {
     size,
   );
 }
+
+export function iconBrandLogo(size = 28): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'brand__logo');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '64 64 384 384');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML =
+    '<g transform="rotate(-12 208 256)">' +
+    '<rect x="108" y="144" width="170" height="224" rx="24" fill="#EF3340" />' +
+    '</g>' +
+    '<g transform="rotate(12 304 256)">' +
+    '<rect x="234" y="144" width="170" height="224" rx="24" fill="#16A34A" />' +
+    '</g>';
+  return svg;
+}
