@@ -24,6 +24,24 @@ export interface CardInput {
   sentenceTranslation?: string;
 }
 
+export type DeletedMap = Record<string, number>;
+
+export interface GistConfig {
+  token: string;
+  gistId: string;
+  htmlUrl?: string;
+  lastSyncedAt?: number;
+}
+
+export type SyncStatus = 'disconnected' | 'idle' | 'syncing' | 'error';
+
+export interface SyncState {
+  config: GistConfig | null;
+  status: SyncStatus;
+  error: string | null;
+  dirty: boolean;
+}
+
 export type AppView = 'home' | 'training';
 
 export type TrainingMode = 'due' | 'all';

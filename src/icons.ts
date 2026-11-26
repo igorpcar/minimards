@@ -83,3 +83,20 @@ export function iconBrandLogo(size = 28): SVGSVGElement {
     '</g>';
   return svg;
 }
+
+export function iconCloud(size = 16): SVGSVGElement {
+  return svgIcon(
+    '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>',
+    size,
+  );
+}
+
+export function iconRefresh(size = 14): SVGSVGElement {
+  return svgIcon(
+    '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>' +
+      '<path d="M3 3v5h5"></path>' +
+      '<path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>' +
+      '<path d="M16 16h5v5"></path>',
+    size,
+  );
+}
