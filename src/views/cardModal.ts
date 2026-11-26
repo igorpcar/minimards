@@ -1,4 +1,5 @@
-import { iconClose, iconTrash } from '../icons';
+import { fetchExampleSentences } from '../examples';
+import { iconClose, iconRefresh, iconTrash } from '../icons';
 import { translateEnToPt, type TranslationResult } from '../translate';
 import type { Card, CardInput } from '../types';
 import { el } from '../utils';
@@ -130,6 +131,143 @@ function createSuggestionController(options: {
   };
 }
 
+function createExampleSuggestionController(options: {
+  targetInput: HTMLTextAreaElement;
+  delayMs: number;
+}): SuggestionController {
+  const { targetInput, delayMs } = options;
+  const container = el('div', {
+    className: 'suggestion-bar suggestion-bar--multiline',
+    attrs: { hidden: true, 'aria-live': 'polite' },
+  });
+
+  let debounceTimer: number | null = null;
+  let abortController: AbortController | null = null;
+  let examples: string[] = [];
+  let activeIndex = 0;
+  let requestId = 0;
+
+  const cancelPending = () => {
+    if (debounceTimer !== null) {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+  };
+
+  const renderCurrent = () => {
+    const current = examples[activeIndex];
+    if (!current) {
+      container.replaceChildren();
+      container.hidden = true;
+      return;
+    }
+
+    const isApplied = targetInput.value.trim().toLowerCase() === current.toLowerCase();
+
+    const nextButton =
+      examples.length > 1
+        ? el(
+            'button',
+            {
+              className: 'suggestion-next',
+              attrs: {
+                type: 'button',
+                title: `Ver outra frase (${activeIndex + 1}/${examples.length})`,
+                'aria-label': 'Ver outra sugestão de frase',
+              },
+              on: {
+                click: () => {
+                  activeIndex = (activeIndex + 1) % examples.length;
+                  renderCurrent();
+                },
+              },
+            },
+            iconRefresh(12),
+          )
+        : null;
+
+    container.replaceChildren(
+      el('span', { className: 'suggestion-bar__label', text: 'Sugestão:' }),
+      el('button', {
+        className: isApplied ? 'suggestion-chip is-applied' : 'suggestion-chip',
+        text: current,
+        attrs: {
+          type: 'button',
+          lang: 'en',
+          title: 'Clique para usar esta frase',
+        },
+        on: {
+          click: () => {
+            targetInput.value = current;
+            targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+            targetInput.focus();
+            renderCurrent();
+          },
+        },
+      }),
+      ...(nextButton ? [nextButton] : []),
+    );
+    container.hidden = false;
+  };
+
+  const syncSelection = () => {
+    if (examples.length > 0 && !container.hidden) {
+      renderCurrent();
+    }
+  };
+
+  const trigger = (wordText: string) => {
+    cancelPending();
+    const cleaned = wordText.trim();
+
+    if (cleaned.length < 2 || cleaned.split(/\s+/).length > 4) {
+      examples = [];
+      activeIndex = 0;
+      container.replaceChildren();
+      container.hidden = true;
+      return;
+    }
+
+    const currentRequest = ++requestId;
+    debounceTimer = window.setTimeout(() => {
+      debounceTimer = null;
+      abortController = new AbortController();
+
+      container.replaceChildren(
+        el('span', { className: 'suggestion-bar__status', text: 'Buscando frase...' }),
+      );
+      container.hidden = false;
+
+      void fetchExampleSentences(cleaned, { signal: abortController.signal })
+        .then((list) => {
+          if (currentRequest !== requestId) return;
+          examples = list;
+          activeIndex = 0;
+          renderCurrent();
+        })
+        .catch((error: unknown) => {
+          if (currentRequest !== requestId) return;
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+          examples = [];
+          activeIndex = 0;
+          container.replaceChildren();
+          container.hidden = true;
+        });
+    }, delayMs);
+  };
+
+  return {
+    container,
+    trigger,
+    syncSelection,
+    cleanup: cancelPending,
+  };
+}
+
 export function renderCardModal(
   card: Card | null,
   callbacks: CardModalCallbacks,
@@ -197,6 +335,11 @@ export function renderCardModal(
     delayMs: 420,
   });
 
+  const exampleSuggestion = createExampleSuggestionController({
+    targetInput: sentenceInput,
+    delayMs: 480,
+  });
+
   const sentenceSuggestion = createSuggestionController({
     targetInput: sentenceTranslationInput,
     includeAlternatives: false,
@@ -224,6 +367,7 @@ export function renderCardModal(
 
   wordInput.addEventListener('input', () => {
     wordSuggestion.trigger(wordInput.value);
+    exampleSuggestion.trigger(wordInput.value);
   });
 
   translationInput.addEventListener('input', () => {
@@ -233,12 +377,17 @@ export function renderCardModal(
   sentenceInput.addEventListener('input', () => {
     const hasSentence = sentenceInput.value.trim().length > 0;
     sentenceTranslationField.hidden = !hasSentence;
+    exampleSuggestion.syncSelection();
     sentenceSuggestion.trigger(sentenceInput.value);
   });
 
   sentenceTranslationInput.addEventListener('input', () => {
     sentenceSuggestion.syncSelection();
   });
+
+  if (card?.word && !card.sentence) {
+    exampleSuggestion.trigger(card.word);
+  }
 
   if (card?.sentence && !card.sentenceTranslation) {
     sentenceSuggestion.trigger(card.sentence);
@@ -342,6 +491,7 @@ export function renderCardModal(
         el('span', { className: 'field__optional', text: '(opcional)' }),
       ),
       sentenceInput,
+      exampleSuggestion.container,
     ),
     sentenceTranslationField,
     errorText,
@@ -417,6 +567,7 @@ export function renderCardModal(
     cleanup: () => {
       window.removeEventListener('keydown', handleKeyDown);
       wordSuggestion.cleanup();
+      exampleSuggestion.cleanup();
       sentenceSuggestion.cleanup();
     },
     focus: () => {
