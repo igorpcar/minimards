@@ -1,5 +1,6 @@
 import { renderTrainingDebugPanel } from '../debug';
 import { iconVolume } from '../icons';
+import { playFeedbackSound } from '../sound';
 import { isSpeechSupported, speakEnglish, stopSpeaking } from '../speech';
 import type { TrainingState } from '../types';
 import { el } from '../utils';
@@ -134,6 +135,7 @@ export function renderTrainingView(
     isTransitioning = true;
     clearSentenceAutoplayTimer();
     stopSpeaking();
+    playFeedbackSound(remembered);
 
     const tone = remembered ? 'good' : 'bad';
     root.classList.add(`is-feedback-${tone}`);

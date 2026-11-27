@@ -11,6 +11,7 @@ import {
   type DebugState,
 } from './debug';
 import { clearGistConfig, connectGist, loadGistConfig, syncWithGist } from './gistSync';
+import { playSessionCompleteSound } from './sound';
 import { stopSpeaking } from './speech';
 import { calculateNextSrs, formatNextSessionHint, getDueCards, reinsertCard } from './srs';
 import {
@@ -338,6 +339,10 @@ function answerCurrentCard(remembered: boolean): void {
       revealed: false,
       finished: false,
     };
+  }
+
+  if (finished) {
+    playSessionCompleteSound();
   }
 
   if (finished && state.sync.config) {
