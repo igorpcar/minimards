@@ -1,5 +1,8 @@
 let cachedVoice: SpeechSynthesisVoice | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
+let warmupUtterance: SpeechSynthesisUtterance | null = null;
+let speechWarmedUp = false;
+let warmupInteractionBound = false;
 let activeAudio: HTMLAudioElement | null = null;
 let activeWatchdog: number | null = null;
 let activeDelayTimer: number | null = null;
@@ -57,11 +60,93 @@ function selectEnglishVoice(): SpeechSynthesisVoice | null {
   return preferred;
 }
 
-if (hasNativeSpeech()) {
-  selectEnglishVoice();
-  window.speechSynthesis.addEventListener?.('voiceschanged', () => {
-    selectEnglishVoice();
+function removeWarmupInteractionListeners(): void {
+  if (!warmupInteractionBound || typeof window === 'undefined') return;
+  warmupInteractionBound = false;
+  window.removeEventListener('pointerdown', handleFirstInteractionForWarmup, true);
+  window.removeEventListener('keydown', handleFirstInteractionForWarmup, true);
+}
+
+function handleFirstInteractionForWarmup(): void {
+  removeWarmupInteractionListeners();
+  warmUpSpeechSynthesis();
+}
+
+function scheduleWarmupOnInteraction(): void {
+  if (warmupInteractionBound || speechWarmedUp || typeof window === 'undefined') return;
+  warmupInteractionBound = true;
+  window.addEventListener('pointerdown', handleFirstInteractionForWarmup, {
+    capture: true,
+    passive: true,
   });
+  window.addEventListener('keydown', handleFirstInteractionForWarmup, {
+    capture: true,
+    passive: true,
+  });
+}
+
+export function warmUpSpeechSynthesis(): void {
+  if (speechWarmedUp || !hasNativeSpeech()) return;
+  if (activeCleanup || warmupUtterance) return;
+
+  const englishVoice = selectEnglishVoice();
+  if (!englishVoice) return;
+
+  try {
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+
+    const utterance = new SpeechSynthesisUtterance(' ');
+    utterance.voice = englishVoice;
+    utterance.lang = englishVoice.lang ? englishVoice.lang.replace(/_/g, '-') : 'en-US';
+    utterance.volume = 0;
+    utterance.rate = 2;
+
+    warmupUtterance = utterance;
+
+    utterance.onstart = () => {
+      speechWarmedUp = true;
+      removeWarmupInteractionListeners();
+    };
+
+    utterance.onend = () => {
+      if (warmupUtterance === utterance) {
+        warmupUtterance = null;
+      }
+      speechWarmedUp = true;
+      removeWarmupInteractionListeners();
+    };
+
+    utterance.onerror = (event) => {
+      if (warmupUtterance === utterance) {
+        warmupUtterance = null;
+      }
+      if (event.error === 'not-allowed') {
+        scheduleWarmupOnInteraction();
+      }
+    };
+
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    warmupUtterance = null;
+  }
+}
+
+if (hasNativeSpeech()) {
+  const initSpeechWarmup = () => {
+    selectEnglishVoice();
+    warmUpSpeechSynthesis();
+  };
+
+  window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+    initSpeechWarmup();
+  });
+
+  if (document.readyState === 'complete') {
+    initSpeechWarmup();
+  } else {
+    initSpeechWarmup();
+    window.addEventListener('load', initSpeechWarmup, { once: true });
+  }
 }
 
 function clearTimers(): void {
@@ -109,6 +194,10 @@ export function stopSpeaking(): void {
 
   if (activeUtterance) {
     activeUtterance = null;
+  }
+
+  if (warmupUtterance) {
+    warmupUtterance = null;
   }
 
   if (activeCleanup) {
@@ -278,6 +367,8 @@ export function speakEnglish(text: string, options: SpeakOptions = {}): void {
 
   const startNativeSpeech = () => {
     if (activeCleanup !== finish) return;
+    speechWarmedUp = true;
+    removeWarmupInteractionListeners();
 
     const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.voice = englishVoice;
