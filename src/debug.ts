@@ -26,17 +26,17 @@ export function loadDebugState(): DebugState {
   }
   try {
     const raw = window.localStorage.getItem(DEBUG_STORAGE_KEY);
-    if (!raw) return { enabled: false, dayOffset: 0, logs: [] };
+    if (!raw) return { enabled: true, dayOffset: 0, logs: [] };
     const parsed = JSON.parse(raw) as Partial<DebugState>;
     return {
-      enabled: Boolean(parsed.enabled),
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
       dayOffset: typeof parsed.dayOffset === 'number' && Number.isFinite(parsed.dayOffset)
         ? Math.max(0, Math.floor(parsed.dayOffset))
         : 0,
       logs: [],
     };
   } catch {
-    return { enabled: false, dayOffset: 0, logs: [] };
+    return { enabled: true, dayOffset: 0, logs: [] };
   }
 }
 
@@ -112,9 +112,13 @@ export function renderTrainingDebugPanel(state: TrainingState, now: number): HTM
     .join(' → ');
   const overflow = state.queue.length > 8 ? ` (+${state.queue.length - 8})` : '';
 
-  const flags: string[] = [
-    state.mode === 'due' ? 'modo: devidos' : 'modo: praticar todos',
-  ];
+  const modeLabel =
+    state.mode === 'due'
+      ? 'modo: devidos'
+      : state.mode === 'hard'
+        ? 'modo: difíceis'
+        : 'modo: praticar todos';
+  const flags: string[] = [modeLabel];
   if (hadLapsed) flags.push('errou nesta sessão');
 
   return el(

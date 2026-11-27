@@ -1,5 +1,6 @@
 import './style.css';
 
+import { getHardCards } from './analytics';
 import {
   createDebugLogEntry,
   getVirtualNow,
@@ -15,13 +16,23 @@ import { calculateNextSrs, formatNextSessionHint, getDueCards, reinsertCard } fr
 import {
   createCard,
   deleteCard,
+  loadActivity,
   loadCards,
+  recordCardReview,
   resetAllCardsSrs,
   updateCard,
-  updateCardSrs,
 } from './storage';
-import type { AppView, Card, CardInput, SyncState, TrainingMode, TrainingState } from './types';
+import type {
+  AppView,
+  Card,
+  CardInput,
+  DailyActivity,
+  SyncState,
+  TrainingMode,
+  TrainingState,
+} from './types';
 import { shuffle } from './utils';
+import { renderAnalyticsView } from './views/analytics';
 import { renderCardModal } from './views/cardModal';
 import { renderHomeView } from './views/home';
 import { renderSyncModal } from './views/syncModal';
@@ -37,6 +48,7 @@ const SYNC_DEBOUNCE_MS = 1500;
 
 interface AppState {
   cards: Card[];
+  activity: DailyActivity;
   view: AppView;
   searchQuery: string;
   currentPage: number;
@@ -52,6 +64,7 @@ const initialGistConfig = loadGistConfig();
 
 const state: AppState = {
   cards: loadCards(),
+  activity: loadActivity(),
   view: 'home',
   searchQuery: '',
   currentPage: 1,
@@ -84,7 +97,6 @@ function getNow(): number {
 }
 
 function shouldRenderSyncStatus(): boolean {
-  // Evita re-renderizar durante o treino ou edição de card para não interromper animações/digitação
   if (state.view === 'training') return false;
   if (state.cardModalOpen) return false;
   return true;
@@ -120,6 +132,7 @@ async function runSync(): Promise<void> {
   try {
     const result = await syncWithGist(config);
     state.cards = result.cards;
+    state.activity = result.activity;
     state.sync = {
       ...state.sync,
       config: result.config,
@@ -167,6 +180,7 @@ async function handleConnectGist(token: string, gistId: string): Promise<void> {
   try {
     const result = await connectGist(token, gistId);
     state.cards = result.cards;
+    state.activity = result.activity;
     state.sync = {
       config: result.config,
       status: 'idle',
@@ -199,13 +213,44 @@ function handleDisconnectGist(): void {
   render();
 }
 
+function openAnalytics(): void {
+  stopSpeaking();
+  state.cardModalOpen = false;
+  state.syncModalOpen = false;
+  state.editingCard = null;
+  state.view = 'analytics';
+  render();
+}
+
+function closeAnalytics(): void {
+  stopSpeaking();
+  state.view = 'home';
+  render();
+}
+
 function startTraining(requestedMode?: TrainingMode): void {
   if (state.cards.length === 0) return;
 
   const now = getNow();
   const dueCards = getDueCards(state.cards, now);
-  const mode: TrainingMode = requestedMode ?? (dueCards.length > 0 ? 'due' : 'all');
-  const pool = mode === 'due' && dueCards.length > 0 ? dueCards : state.cards;
+  const hardCards = getHardCards(state.cards);
+
+  let mode: TrainingMode;
+  let pool: Card[];
+
+  if (requestedMode === 'hard' && hardCards.length > 0) {
+    mode = 'hard';
+    pool = hardCards;
+  } else if (requestedMode === 'all') {
+    mode = 'all';
+    pool = state.cards;
+  } else if (dueCards.length > 0) {
+    mode = 'due';
+    pool = dueCards;
+  } else {
+    mode = 'all';
+    pool = state.cards;
+  }
 
   stopSpeaking();
   state.view = 'training';
@@ -253,12 +298,16 @@ function answerCurrentCard(remembered: boolean): void {
   const prevSrs = currentCard.srs;
   const nextSrs = calculateNextSrs(currentCard, remembered, {
     hadLapsedInSession,
-    isEarlyPractice: state.training.mode === 'all',
+    isEarlyPractice: state.training.mode !== 'due',
     now,
   });
 
-  state.cards = updateCardSrs(currentCard.id, nextSrs);
-  const updatedCard: Card = { ...currentCard, srs: nextSrs };
+  const reviewed = recordCardReview(currentCard.id, nextSrs, remembered, now);
+  state.cards = reviewed.cards;
+  state.activity = reviewed.activity;
+
+  const updatedCard =
+    state.cards.find((card) => card.id === currentCard.id) ?? { ...currentCard, srs: nextSrs };
   const remaining = state.training.queue.slice(1);
 
   if (IS_DEBUG_FEATURE_ENABLED && state.debug.enabled) {
@@ -329,7 +378,9 @@ function resetDebugClock(): void {
 
 function handleResetSrs(): void {
   stopSpeaking();
-  state.cards = resetAllCardsSrs();
+  const reset = resetAllCardsSrs();
+  state.cards = reset.cards;
+  state.activity = reset.activity;
   state.training = null;
   state.view = 'home';
   state.debug = {
@@ -423,6 +474,13 @@ function render(): void {
     );
     activeCleanups.push(trainingView.cleanup);
     root.appendChild(trainingView.element);
+  } else if (state.view === 'analytics') {
+    const analyticsView = renderAnalyticsView(state.cards, state.activity, now, {
+      onBack: closeAnalytics,
+      onPracticeHard: () => startTraining('hard'),
+    });
+    activeCleanups.push(analyticsView.cleanup);
+    root.appendChild(analyticsView.element);
   } else {
     const homeView = renderHomeView(
       state.cards,
@@ -431,6 +489,7 @@ function render(): void {
         onCreateClick: openCreateModal,
         onEditClick: openEditModal,
         onStartTraining: (mode) => startTraining(mode),
+        onOpenAnalytics: openAnalytics,
         onOpenSync: openSyncModal,
         onSearchChange: (query) => {
           state.searchQuery = query;

@@ -1,5 +1,6 @@
 import { formatCardDebugLine } from '../debug';
 import {
+  iconBarChart,
   iconBrandLogo,
   iconChevronLeft,
   iconChevronRight,
@@ -21,6 +22,7 @@ export interface HomeViewCallbacks {
   onCreateClick: () => void;
   onEditClick: (card: Card) => void;
   onStartTraining: (mode: TrainingMode) => void;
+  onOpenAnalytics: () => void;
   onOpenSync: () => void;
   onSearchChange: (query: string) => void;
   onPageChange: (page: number) => void;
@@ -215,9 +217,24 @@ export function renderHomeView(
       : null,
   );
 
+  const analyticsButton = el(
+    'button',
+    {
+      className: 'icon-btn header-icon-btn',
+      attrs: {
+        type: 'button',
+        'aria-label': 'Ver progresso e análise',
+        title: 'Progresso',
+      },
+      on: { click: callbacks.onOpenAnalytics },
+    },
+    iconBarChart(16),
+  );
+
   const headerActions = el(
     'div',
     { className: 'header__actions' },
+    analyticsButton,
     syncButton,
     el(
       'button',

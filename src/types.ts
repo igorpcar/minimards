@@ -6,6 +6,12 @@ export interface CardSrs {
   lastReviewedAt?: number;
 }
 
+export interface CardStats {
+  reviews: number;
+  remembered: number;
+  forgot: number;
+}
+
 export interface Card {
   id: string;
   word: string;
@@ -15,6 +21,7 @@ export interface Card {
   createdAt: number;
   updatedAt: number;
   srs?: CardSrs;
+  stats?: CardStats;
 }
 
 export interface CardInput {
@@ -23,6 +30,13 @@ export interface CardInput {
   sentence?: string;
   sentenceTranslation?: string;
 }
+
+export interface DailyActivityEntry {
+  remembered: number;
+  forgot: number;
+}
+
+export type DailyActivity = Record<string, DailyActivityEntry>;
 
 export type DeletedMap = Record<string, number>;
 
@@ -42,9 +56,9 @@ export interface SyncState {
   dirty: boolean;
 }
 
-export type AppView = 'home' | 'training';
+export type AppView = 'home' | 'training' | 'analytics';
 
-export type TrainingMode = 'due' | 'all';
+export type TrainingMode = 'due' | 'all' | 'hard';
 
 export interface TrainingState {
   mode: TrainingMode;

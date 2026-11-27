@@ -1,10 +1,12 @@
 import { DEFAULT_EASE_FACTOR, MAX_EASE_FACTOR, MIN_EASE_FACTOR } from './srs';
-import type { Card, CardInput, CardSrs, DeletedMap } from './types';
+import type { Card, CardInput, CardSrs, CardStats, DailyActivity, DeletedMap } from './types';
 import { generateId } from './utils';
 
 const STORAGE_KEY = 'minimards:cards';
 const DELETED_STORAGE_KEY = 'minimards:deleted';
+const ACTIVITY_STORAGE_KEY = 'minimards:activity';
 const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidCard(value: unknown): value is Card {
   if (typeof value !== 'object' || value === null) return false;
@@ -45,9 +47,33 @@ function parseCardSrs(value: unknown): CardSrs | undefined {
   };
 }
 
+function parseCardStats(value: unknown): CardStats | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  if (typeof record.remembered !== 'number' || typeof record.forgot !== 'number') {
+    return undefined;
+  }
+  const remembered = Math.max(0, Math.floor(record.remembered));
+  const forgot = Math.max(0, Math.floor(record.forgot));
+  const reviews =
+    typeof record.reviews === 'number'
+      ? Math.max(remembered + forgot, Math.floor(record.reviews))
+      : remembered + forgot;
+  if (reviews === 0) return undefined;
+  return { reviews, remembered, forgot };
+}
+
 function normalizeOptionalText(value?: string): string | undefined {
   const trimmed = value?.trim();
   return trimmed ? trimmed : undefined;
+}
+
+export function formatDateKey(timestamp = Date.now()): string {
+  const date = new Date(timestamp);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export function normalizeCardsList(rawList: unknown): Card[] {
@@ -64,6 +90,7 @@ export function normalizeCardsList(rawList: unknown): Card[] {
       createdAt: typeof card.createdAt === 'number' ? card.createdAt : now,
       updatedAt: typeof card.updatedAt === 'number' ? card.updatedAt : now,
       srs: parseCardSrs(card.srs),
+      stats: parseCardStats(card.stats),
     };
   });
 }
@@ -75,6 +102,28 @@ export function normalizeDeletedMap(raw: unknown, now = Date.now()): DeletedMap 
   for (const [id, ts] of Object.entries(raw as Record<string, unknown>)) {
     if (typeof ts === 'number' && Number.isFinite(ts) && ts >= cutoff) {
       result[id] = ts;
+    }
+  }
+  return result;
+}
+
+export function normalizeActivityMap(raw: unknown): DailyActivity {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const result: DailyActivity = {};
+  for (const [dateKey, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (!DATE_KEY_PATTERN.test(dateKey)) continue;
+    if (typeof entry !== 'object' || entry === null) continue;
+    const rec = entry as Record<string, unknown>;
+    const remembered =
+      typeof rec.remembered === 'number' && Number.isFinite(rec.remembered)
+        ? Math.max(0, Math.floor(rec.remembered))
+        : 0;
+    const forgot =
+      typeof rec.forgot === 'number' && Number.isFinite(rec.forgot)
+        ? Math.max(0, Math.floor(rec.forgot))
+        : 0;
+    if (remembered + forgot > 0) {
+      result[dateKey] = { remembered, forgot };
     }
   }
   return result;
@@ -108,6 +157,20 @@ export function loadDeletedIds(): DeletedMap {
 export function saveDeletedIds(deleted: DeletedMap): void {
   const cleaned = normalizeDeletedMap(deleted);
   window.localStorage.setItem(DELETED_STORAGE_KEY, JSON.stringify(cleaned));
+}
+
+export function loadActivity(): DailyActivity {
+  try {
+    const raw = window.localStorage.getItem(ACTIVITY_STORAGE_KEY);
+    if (!raw) return {};
+    return normalizeActivityMap(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+export function saveActivity(activity: DailyActivity): void {
+  window.localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify(normalizeActivityMap(activity)));
 }
 
 export function createCard(input: CardInput): Card[] {
@@ -147,28 +210,51 @@ export function updateCard(id: string, input: CardInput): Card[] {
   return updated;
 }
 
-export function updateCardSrs(id: string, srs: CardSrs): Card[] {
+export function recordCardReview(
+  id: string,
+  srs: CardSrs,
+  remembered: boolean,
+  now = Date.now(),
+): { cards: Card[]; activity: DailyActivity } {
   const cards = loadCards();
-  const updated = cards.map((card) => {
+  const updatedCards = cards.map((card) => {
     if (card.id !== id) return card;
+    const prev = card.stats ?? { reviews: 0, remembered: 0, forgot: 0 };
+    const nextStats: CardStats = {
+      reviews: prev.reviews + 1,
+      remembered: prev.remembered + (remembered ? 1 : 0),
+      forgot: prev.forgot + (remembered ? 0 : 1),
+    };
     return {
       ...card,
       srs,
+      stats: nextStats,
     };
   });
-  saveCards(updated);
-  return updated;
+  saveCards(updatedCards);
+
+  const activity = loadActivity();
+  const dateKey = formatDateKey(now);
+  const prevDay = activity[dateKey] ?? { remembered: 0, forgot: 0 };
+  activity[dateKey] = {
+    remembered: prevDay.remembered + (remembered ? 1 : 0),
+    forgot: prevDay.forgot + (remembered ? 0 : 1),
+  };
+  saveActivity(activity);
+
+  return { cards: updatedCards, activity };
 }
 
-export function resetAllCardsSrs(): Card[] {
+export function resetAllCardsSrs(): { cards: Card[]; activity: DailyActivity } {
   const cards = loadCards();
   const now = Date.now();
   const updated = cards.map((card) => {
-    const { srs: _removed, ...rest } = card;
+    const { srs: _removedSrs, stats: _removedStats, ...rest } = card;
     return { ...rest, updatedAt: now };
   });
   saveCards(updated);
-  return updated;
+  saveActivity({});
+  return { cards: updated, activity: {} };
 }
 
 export function deleteCard(id: string): Card[] {
