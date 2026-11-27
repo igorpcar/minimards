@@ -39,6 +39,7 @@ interface AppState {
   cards: Card[];
   view: AppView;
   searchQuery: string;
+  currentPage: number;
   cardModalOpen: boolean;
   syncModalOpen: boolean;
   editingCard: Card | null;
@@ -53,6 +54,7 @@ const state: AppState = {
   cards: loadCards(),
   view: 'home',
   searchQuery: '',
+  currentPage: 1,
   cardModalOpen: false,
   syncModalOpen: false,
   editingCard: null,
@@ -377,6 +379,9 @@ function closeSyncModal(): void {
 
 function handleSaveCard(input: CardInput, existingId?: string): void {
   state.cards = existingId ? updateCard(existingId, input) : createCard(input);
+  if (!existingId) {
+    state.currentPage = 1;
+  }
   state.cardModalOpen = false;
   state.editingCard = null;
   scheduleSync(800);
@@ -430,8 +435,11 @@ function render(): void {
         onSearchChange: (query) => {
           state.searchQuery = query;
         },
+        onPageChange: (page) => {
+          state.currentPage = page;
+        },
       },
-      { now, debugEnabled: debugActive, sync: state.sync },
+      { now, debugEnabled: debugActive, sync: state.sync, page: state.currentPage },
     );
     root.appendChild(homeView);
 

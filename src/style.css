@@ -105,8 +105,15 @@ textarea:focus-visible {
 .shell {
   width: 100%;
   max-width: 680px;
+  height: 100dvh;
   margin: 0 auto;
-  padding: 40px 24px 80px;
+  padding: 32px 24px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+body.has-debug-dock .shell {
+  padding-bottom: 132px;
 }
 
 .header {
@@ -114,7 +121,15 @@ textarea:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 40px;
+  margin-bottom: 24px;
+  flex-shrink: 0;
+}
+
+.home__main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .brand {
@@ -259,6 +274,15 @@ textarea:focus-visible {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
+  flex-shrink: 0;
+}
+
+.card-list-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .search-box {
@@ -308,7 +332,10 @@ textarea:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--border);
+}
+
+.card-list--page {
+  animation: fadeIn 140ms ease;
 }
 
 .card-row {
@@ -316,9 +343,13 @@ textarea:focus-visible {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 6px;
+  padding: 15px 6px;
   border-bottom: 1px solid var(--border);
   transition: background-color 120ms ease;
+}
+
+.card-row:last-child {
+  border-bottom: none;
 }
 
 .card-row__content {
@@ -398,13 +429,70 @@ textarea:focus-visible {
   color: var(--text-muted);
 }
 
+.pagination {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 16px;
+}
+
+.pagination[hidden] {
+  display: none;
+}
+
+.pagination__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-secondary);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease,
+    transform 100ms ease;
+}
+
+.pagination__btn:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.pagination__btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.pagination__btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.pagination__info {
+  min-width: 48px;
+  text-align: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
 /* Empty state */
 .empty-state {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   text-align: center;
-  padding: 88px 16px;
+  padding: 32px 16px 64px;
 }
 
 .empty-state__title {
@@ -1501,11 +1589,11 @@ body.has-debug-dock {
 
 @media (max-width: 520px) {
   .shell {
-    padding: 24px 16px 64px;
+    padding: 20px 16px 20px;
   }
 
   .header {
-    margin-bottom: 28px;
+    margin-bottom: 20px;
   }
 
   .toolbar {

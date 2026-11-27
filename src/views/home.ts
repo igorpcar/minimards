@@ -1,6 +1,8 @@
 import { formatCardDebugLine } from '../debug';
 import {
   iconBrandLogo,
+  iconChevronLeft,
+  iconChevronRight,
   iconCloud,
   iconEdit,
   iconPlay,
@@ -13,18 +15,22 @@ import { formatShortDueLabel, getDueCards } from '../srs';
 import type { Card, SyncState, TrainingMode } from '../types';
 import { el } from '../utils';
 
+const CARDS_PER_PAGE = 6;
+
 export interface HomeViewCallbacks {
   onCreateClick: () => void;
   onEditClick: (card: Card) => void;
   onStartTraining: (mode: TrainingMode) => void;
   onOpenSync: () => void;
   onSearchChange: (query: string) => void;
+  onPageChange: (page: number) => void;
 }
 
 export interface HomeViewOptions {
   now: number;
   debugEnabled: boolean;
   sync: SyncState;
+  page: number;
 }
 
 function createAudioButton(text: string, label: string, compact = false): HTMLButtonElement {
@@ -264,9 +270,16 @@ export function renderHomeView(
   } else {
     const countLabel = el('span', { className: 'toolbar__count' });
     const listContainer = el('div', { className: 'card-list-wrap' });
+    const paginationContainer = el('nav', {
+      className: 'pagination',
+      attrs: { 'aria-label': 'Paginação de cards' },
+    });
 
-    const renderFilteredList = (query: string) => {
-      const normalized = query.trim().toLowerCase();
+    let currentQuery = searchQuery;
+    let currentPage = Math.max(1, options.page);
+
+    const renderPage = () => {
+      const normalized = currentQuery.trim().toLowerCase();
       const filtered = normalized
         ? cards.filter(
             (c) =>
@@ -283,8 +296,10 @@ export function renderHomeView(
           : `${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`;
 
       listContainer.replaceChildren();
+      paginationContainer.replaceChildren();
 
       if (filtered.length === 0) {
+        paginationContainer.hidden = true;
         listContainer.appendChild(
           el('p', {
             className: 'no-results',
@@ -294,12 +309,77 @@ export function renderHomeView(
         return;
       }
 
+      const totalPages = Math.max(1, Math.ceil(filtered.length / CARDS_PER_PAGE));
+      const clampedPage = Math.min(Math.max(1, currentPage), totalPages);
+      if (clampedPage !== currentPage) {
+        currentPage = clampedPage;
+        callbacks.onPageChange(clampedPage);
+      }
+
+      const start = (clampedPage - 1) * CARDS_PER_PAGE;
+      const pageCards = filtered.slice(start, start + CARDS_PER_PAGE);
+
       const list = el(
         'ul',
-        { className: 'card-list' },
-        ...filtered.map((card) => renderCardRow(card, callbacks.onEditClick, options)),
+        { className: 'card-list card-list--page' },
+        ...pageCards.map((card) => renderCardRow(card, callbacks.onEditClick, options)),
       );
       listContainer.appendChild(list);
+      listContainer.scrollTop = 0;
+
+      const prevBtn = el(
+        'button',
+        {
+          className: 'pagination__btn',
+          attrs: {
+            type: 'button',
+            disabled: clampedPage <= 1,
+            'aria-label': 'Página anterior',
+            title: 'Página anterior',
+          },
+          on: {
+            click: () => {
+              if (currentPage <= 1) return;
+              currentPage -= 1;
+              callbacks.onPageChange(currentPage);
+              renderPage();
+            },
+          },
+        },
+        iconChevronLeft(15),
+      );
+
+      const nextBtn = el(
+        'button',
+        {
+          className: 'pagination__btn',
+          attrs: {
+            type: 'button',
+            disabled: clampedPage >= totalPages,
+            'aria-label': 'Próxima página',
+            title: 'Próxima página',
+          },
+          on: {
+            click: () => {
+              if (currentPage >= totalPages) return;
+              currentPage += 1;
+              callbacks.onPageChange(currentPage);
+              renderPage();
+            },
+          },
+        },
+        iconChevronRight(15),
+      );
+
+      paginationContainer.hidden = false;
+      paginationContainer.append(
+        prevBtn,
+        el('span', {
+          className: 'pagination__info',
+          text: `${clampedPage} / ${totalPages}`,
+        }),
+        nextBtn,
+      );
     };
 
     const searchInput = el('input', {
@@ -312,9 +392,11 @@ export function renderHomeView(
       },
       on: {
         input: (event) => {
-          const value = (event.target as HTMLInputElement).value;
-          callbacks.onSearchChange(value);
-          renderFilteredList(value);
+          currentQuery = (event.target as HTMLInputElement).value;
+          currentPage = 1;
+          callbacks.onSearchChange(currentQuery);
+          callbacks.onPageChange(1);
+          renderPage();
         },
       },
     });
@@ -326,8 +408,8 @@ export function renderHomeView(
       countLabel,
     );
 
-    renderFilteredList(searchQuery);
-    main.append(toolbar, listContainer);
+    renderPage();
+    main.append(toolbar, listContainer, paginationContainer);
   }
 
   return el('div', { className: 'shell' }, header, main);

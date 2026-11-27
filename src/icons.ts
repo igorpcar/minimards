@@ -100,3 +100,11 @@ export function iconRefresh(size = 14): SVGSVGElement {
     size,
   );
 }
+
+export function iconChevronLeft(size = 15): SVGSVGElement {
+  return svgIcon('<polyline points="15 18 9 12 15 6"></polyline>', size);
+}
+
+export function iconChevronRight(size = 15): SVGSVGElement {
+  return svgIcon('<polyline points="9 18 15 12 9 6"></polyline>', size);
+}
