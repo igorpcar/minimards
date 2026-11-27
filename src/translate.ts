@@ -61,15 +61,17 @@ function parseGoogleTranslateResponse(data: unknown): TranslationResult | null {
 
 export async function translateEnToPt(
   text: string,
-  options: { includeAlternatives?: boolean; signal?: AbortSignal } = {},
+  options: { includeAlternatives?: boolean; bypassCache?: boolean; signal?: AbortSignal } = {},
 ): Promise<TranslationResult | null> {
   const cleaned = text.trim();
   if (cleaned.length < 2) return null;
 
   const includeAlternatives = options.includeAlternatives ?? false;
   const cacheKey = `${includeAlternatives ? 'w' : 's'}:${cleaned.toLowerCase()}`;
-  const cached = cache.get(cacheKey);
-  if (cached) return cached;
+  if (!options.bypassCache) {
+    const cached = cache.get(cacheKey);
+    if (cached) return cached;
+  }
 
   const params = new URLSearchParams({
     client: 'gtx',

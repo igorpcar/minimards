@@ -1,6 +1,6 @@
 import { fetchExampleSentences } from '../examples';
 import { iconClose, iconRefresh, iconTrash } from '../icons';
-import { translateEnToPt, type TranslationResult } from '../translate';
+import { translateEnToPt } from '../translate';
 import type { Card, CardInput } from '../types';
 import { el } from '../utils';
 
@@ -10,261 +10,154 @@ export interface CardModalCallbacks {
   onClose: () => void;
 }
 
-interface SuggestionController {
-  container: HTMLElement;
-  trigger: (sourceText: string) => void;
-  syncSelection: () => void;
-  cleanup: () => void;
+interface SuggestibleField<T extends HTMLInputElement | HTMLTextAreaElement> {
+  wrapper: HTMLElement;
+  input: T;
+  isSuggestion: () => boolean;
+  isLocked: () => boolean;
+  setSuggestion: (value: string) => void;
+  clearSuggestionOnly: () => void;
+  setLoading: (loading: boolean) => void;
+  setRefreshDisabled: (disabled: boolean) => void;
+  unlock: () => void;
 }
 
-function createSuggestionController(options: {
-  targetInput: HTMLInputElement | HTMLTextAreaElement;
-  includeAlternatives: boolean;
-  delayMs: number;
-  multiline?: boolean;
-}): SuggestionController {
-  const { targetInput, includeAlternatives, delayMs, multiline = false } = options;
-  const container = el('div', {
-    className: multiline ? 'suggestion-bar suggestion-bar--multiline' : 'suggestion-bar',
-    attrs: { hidden: true, 'aria-live': 'polite' },
+function createSuggestibleField<T extends HTMLInputElement | HTMLTextAreaElement>(options: {
+  id: string;
+  label: string;
+  optional?: boolean;
+  input: T;
+  initialValue: string;
+  refreshTitle: string;
+  onUserInput?: () => void;
+  onClear?: () => void;
+  onRefresh: () => void;
+}): SuggestibleField<T> {
+  const { input, initialValue } = options;
+  let suggestionActive = false;
+  let userLocked = initialValue.trim().length > 0;
+  let loading = false;
+
+  input.value = initialValue;
+
+  const badge = el('span', {
+    className: 'field__badge',
+    text: 'sugestão',
+    attrs: { hidden: true },
   });
 
-  let debounceTimer: number | null = null;
-  let abortController: AbortController | null = null;
-  let lastResult: TranslationResult | null = null;
-  let requestId = 0;
-
-  const cancelPending = () => {
-    if (debounceTimer !== null) {
-      window.clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
-    if (abortController) {
-      abortController.abort();
-      abortController = null;
-    }
+  const syncVisuals = () => {
+    input.classList.toggle('is-suggestion', suggestionActive);
+    badge.hidden = !suggestionActive;
+    clearBtn.disabled = input.value.length === 0;
   };
 
-  const renderSuggestions = (result: TranslationResult) => {
-    lastResult = result;
-    const suggestion = [result.primary, ...result.alternatives].join(', ');
-    const isApplied = targetInput.value.trim().toLowerCase() === suggestion.toLowerCase();
-
-    container.replaceChildren(
-      el('span', { className: 'suggestion-bar__label', text: 'Sugestão:' }),
-      el('button', {
-        className: isApplied ? 'suggestion-chip is-applied' : 'suggestion-chip',
-        text: suggestion,
-        attrs: {
-          type: 'button',
-          title: 'Clique para usar esta tradução',
+  const clearBtn = el(
+    'button',
+    {
+      className: 'field-action-btn',
+      attrs: {
+        type: 'button',
+        'aria-label': `Limpar ${options.label.toLowerCase()}`,
+        title: 'Limpar',
+        disabled: initialValue.length === 0,
+      },
+      on: {
+        click: () => {
+          suggestionActive = false;
+          userLocked = true;
+          input.value = '';
+          syncVisuals();
+          options.onClear?.();
+          input.focus();
         },
-        on: {
-          click: () => {
-            targetInput.value = suggestion;
-            targetInput.dispatchEvent(new Event('input', { bubbles: true }));
-            targetInput.focus();
-            renderSuggestions(result);
-          },
+      },
+    },
+    iconClose(14),
+  );
+
+  const refreshBtn = el(
+    'button',
+    {
+      className: 'field-action-btn',
+      attrs: {
+        type: 'button',
+        'aria-label': options.refreshTitle,
+        title: options.refreshTitle,
+      },
+      on: {
+        click: () => {
+          if (loading) return;
+          userLocked = false;
+          options.onRefresh();
         },
-      }),
-    );
-    container.hidden = false;
-  };
+      },
+    },
+    iconRefresh(14),
+  );
 
-  const syncSelection = () => {
-    if (lastResult && !container.hidden) {
-      renderSuggestions(lastResult);
-    }
-  };
-
-  const trigger = (sourceText: string) => {
-    cancelPending();
-    const cleaned = sourceText.trim();
-
-    if (cleaned.length < 2) {
-      lastResult = null;
-      container.replaceChildren();
-      container.hidden = true;
-      return;
-    }
-
-    const currentRequest = ++requestId;
-    debounceTimer = window.setTimeout(() => {
-      debounceTimer = null;
-      abortController = new AbortController();
-
-      container.replaceChildren(
-        el('span', { className: 'suggestion-bar__status', text: 'Buscando tradução...' }),
-      );
-      container.hidden = false;
-
-      void translateEnToPt(cleaned, {
-        includeAlternatives,
-        signal: abortController.signal,
-      })
-        .then((result) => {
-          if (currentRequest !== requestId) return;
-          if (!result) {
-            lastResult = null;
-            container.replaceChildren();
-            container.hidden = true;
-            return;
-          }
-          renderSuggestions(result);
-        })
-        .catch((error: unknown) => {
-          if (currentRequest !== requestId) return;
-          if (error instanceof DOMException && error.name === 'AbortError') return;
-          lastResult = null;
-          container.replaceChildren();
-          container.hidden = true;
-        });
-    }, delayMs);
-  };
-
-  return {
-    container,
-    trigger,
-    syncSelection,
-    cleanup: cancelPending,
-  };
-}
-
-function createExampleSuggestionController(options: {
-  targetInput: HTMLTextAreaElement;
-  delayMs: number;
-}): SuggestionController {
-  const { targetInput, delayMs } = options;
-  const container = el('div', {
-    className: 'suggestion-bar suggestion-bar--multiline',
-    attrs: { hidden: true, 'aria-live': 'polite' },
+  input.addEventListener('input', () => {
+    suggestionActive = false;
+    userLocked = true;
+    syncVisuals();
+    options.onUserInput?.();
   });
 
-  let debounceTimer: number | null = null;
-  let abortController: AbortController | null = null;
-  let examples: string[] = [];
-  let activeIndex = 0;
-  let requestId = 0;
+  const labelEl = el(
+    'div',
+    { className: 'field__label-row' },
+    el(
+      'label',
+      { className: 'field__label', attrs: { for: options.id } },
+      options.label,
+      options.optional
+        ? el('span', { className: 'field__optional', text: ' (opcional)' })
+        : null,
+    ),
+    badge,
+  );
 
-  const cancelPending = () => {
-    if (debounceTimer !== null) {
-      window.clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
-    if (abortController) {
-      abortController.abort();
-      abortController = null;
-    }
-  };
+  const controlRow = el(
+    'div',
+    { className: 'field__control' },
+    input,
+    el('div', { className: 'field__actions' }, clearBtn, refreshBtn),
+  );
 
-  const renderCurrent = () => {
-    const current = examples[activeIndex];
-    if (!current) {
-      container.replaceChildren();
-      container.hidden = true;
-      return;
-    }
-
-    const isApplied = targetInput.value.trim().toLowerCase() === current.toLowerCase();
-
-    const nextButton =
-      examples.length > 1
-        ? el(
-            'button',
-            {
-              className: 'suggestion-next',
-              attrs: {
-                type: 'button',
-                title: `Ver outra frase (${activeIndex + 1}/${examples.length})`,
-                'aria-label': 'Ver outra sugestão de frase',
-              },
-              on: {
-                click: () => {
-                  activeIndex = (activeIndex + 1) % examples.length;
-                  renderCurrent();
-                },
-              },
-            },
-            iconRefresh(12),
-          )
-        : null;
-
-    container.replaceChildren(
-      el('span', { className: 'suggestion-bar__label', text: 'Sugestão:' }),
-      el('button', {
-        className: isApplied ? 'suggestion-chip is-applied' : 'suggestion-chip',
-        text: current,
-        attrs: {
-          type: 'button',
-          lang: 'en',
-          title: 'Clique para usar esta frase',
-        },
-        on: {
-          click: () => {
-            targetInput.value = current;
-            targetInput.dispatchEvent(new Event('input', { bubbles: true }));
-            targetInput.focus();
-            renderCurrent();
-          },
-        },
-      }),
-      ...(nextButton ? [nextButton] : []),
-    );
-    container.hidden = false;
-  };
-
-  const syncSelection = () => {
-    if (examples.length > 0 && !container.hidden) {
-      renderCurrent();
-    }
-  };
-
-  const trigger = (wordText: string) => {
-    cancelPending();
-    const cleaned = wordText.trim();
-
-    if (cleaned.length < 2 || cleaned.split(/\s+/).length > 4) {
-      examples = [];
-      activeIndex = 0;
-      container.replaceChildren();
-      container.hidden = true;
-      return;
-    }
-
-    const currentRequest = ++requestId;
-    debounceTimer = window.setTimeout(() => {
-      debounceTimer = null;
-      abortController = new AbortController();
-
-      container.replaceChildren(
-        el('span', { className: 'suggestion-bar__status', text: 'Buscando frase...' }),
-      );
-      container.hidden = false;
-
-      void fetchExampleSentences(cleaned, { signal: abortController.signal })
-        .then((list) => {
-          if (currentRequest !== requestId) return;
-          examples = list;
-          activeIndex = 0;
-          renderCurrent();
-        })
-        .catch((error: unknown) => {
-          if (currentRequest !== requestId) return;
-          if (error instanceof DOMException && error.name === 'AbortError') return;
-          examples = [];
-          activeIndex = 0;
-          container.replaceChildren();
-          container.hidden = true;
-        });
-    }, delayMs);
-  };
+  const wrapper = el('div', { className: 'field' }, labelEl, controlRow);
 
   return {
-    container,
-    trigger,
-    syncSelection,
-    cleanup: cancelPending,
+    wrapper,
+    input,
+    isSuggestion: () => suggestionActive,
+    isLocked: () => userLocked,
+    setSuggestion: (value: string) => {
+      input.value = value;
+      suggestionActive = value.trim().length > 0;
+      userLocked = false;
+      syncVisuals();
+    },
+    clearSuggestionOnly: () => {
+      if (!suggestionActive) return;
+      input.value = '';
+      suggestionActive = false;
+      syncVisuals();
+    },
+    setLoading: (nextLoading: boolean) => {
+      loading = nextLoading;
+      refreshBtn.classList.toggle('is-spinning', nextLoading);
+      if (nextLoading) {
+        refreshBtn.setAttribute('aria-busy', 'true');
+      } else {
+        refreshBtn.removeAttribute('aria-busy');
+      }
+    },
+    setRefreshDisabled: (disabled: boolean) => {
+      refreshBtn.disabled = disabled;
+    },
+    unlock: () => {
+      userLocked = false;
+    },
   };
 }
 
@@ -274,6 +167,37 @@ export function renderCardModal(
 ): { element: HTMLElement; cleanup: () => void; focus: () => void } {
   const isEditing = card !== null;
   let confirmingDelete = false;
+
+  let wordDebounce: number | null = null;
+  let sentenceDebounce: number | null = null;
+  let wordTransAbort: AbortController | null = null;
+  let exampleAbort: AbortController | null = null;
+  let sentenceTransAbort: AbortController | null = null;
+
+  let wordTransReqId = 0;
+  let exampleReqId = 0;
+  let sentenceTransReqId = 0;
+
+  let cachedExamplesWord = '';
+  let cachedExamples: string[] = [];
+  let cachedExampleIndex = 0;
+
+  const clearTimersAndAborts = () => {
+    if (wordDebounce !== null) {
+      window.clearTimeout(wordDebounce);
+      wordDebounce = null;
+    }
+    if (sentenceDebounce !== null) {
+      window.clearTimeout(sentenceDebounce);
+      sentenceDebounce = null;
+    }
+    wordTransAbort?.abort();
+    exampleAbort?.abort();
+    sentenceTransAbort?.abort();
+    wordTransAbort = null;
+    exampleAbort = null;
+    sentenceTransAbort = null;
+  };
 
   const wordInput = el('input', {
     className: 'field__input',
@@ -300,7 +224,6 @@ export function renderCardModal(
       autocomplete: 'off',
       lang: 'pt-BR',
       placeholder: 'ex: resiliente',
-      value: card?.translation ?? '',
     },
   });
 
@@ -315,7 +238,6 @@ export function renderCardModal(
       placeholder: 'ex: She stayed resilient through every challenge.',
     },
   });
-  sentenceInput.value = card?.sentence ?? '';
 
   const sentenceTranslationInput = el('textarea', {
     className: 'field__input field__textarea',
@@ -327,70 +249,221 @@ export function renderCardModal(
       placeholder: 'ex: Ela permaneceu resiliente em todos os desafios.',
     },
   });
-  sentenceTranslationInput.value = card?.sentenceTranslation ?? '';
 
-  const wordSuggestion = createSuggestionController({
-    targetInput: translationInput,
-    includeAlternatives: true,
-    delayMs: 420,
+  const syncRefreshAvailability = () => {
+    const hasWord = wordInput.value.trim().length >= 2;
+    const hasSentence = sentenceInput.value.trim().length >= 2;
+    translationField.setRefreshDisabled(!hasWord);
+    sentenceField.setRefreshDisabled(!hasWord || wordInput.value.trim().split(/\s+/).length > 4);
+    sentenceTranslationField.setRefreshDisabled(!hasSentence);
+  };
+
+  const fetchWordTranslation = (force: boolean) => {
+    const word = wordInput.value.trim();
+    wordTransAbort?.abort();
+    wordTransAbort = null;
+
+    if (word.length < 2) {
+      translationField.setLoading(false);
+      translationField.clearSuggestionOnly();
+      return;
+    }
+
+    if (!force && translationField.isLocked()) return;
+
+    const reqId = ++wordTransReqId;
+    wordTransAbort = new AbortController();
+    translationField.setLoading(true);
+
+    void translateEnToPt(word, {
+      includeAlternatives: true,
+      bypassCache: force,
+      signal: wordTransAbort.signal,
+    })
+      .then((result) => {
+        if (reqId !== wordTransReqId) return;
+        translationField.setLoading(false);
+        if (!result) return;
+        if (!force && translationField.isLocked()) return;
+        const suggestion = [result.primary, ...result.alternatives].join(', ');
+        translationField.setSuggestion(suggestion);
+      })
+      .catch((error: unknown) => {
+        if (reqId !== wordTransReqId) return;
+        translationField.setLoading(false);
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      });
+  };
+
+  const fetchSentenceTranslation = (force: boolean) => {
+    const sentence = sentenceInput.value.trim();
+    sentenceTransAbort?.abort();
+    sentenceTransAbort = null;
+
+    if (sentence.length < 2) {
+      sentenceTranslationField.setLoading(false);
+      sentenceTranslationField.clearSuggestionOnly();
+      return;
+    }
+
+    if (!force && sentenceTranslationField.isLocked()) return;
+
+    const reqId = ++sentenceTransReqId;
+    sentenceTransAbort = new AbortController();
+    sentenceTranslationField.setLoading(true);
+
+    void translateEnToPt(sentence, {
+      includeAlternatives: false,
+      bypassCache: force,
+      signal: sentenceTransAbort.signal,
+    })
+      .then((result) => {
+        if (reqId !== sentenceTransReqId) return;
+        sentenceTranslationField.setLoading(false);
+        if (!result) return;
+        if (!force && sentenceTranslationField.isLocked()) return;
+        sentenceTranslationField.setSuggestion(result.primary);
+      })
+      .catch((error: unknown) => {
+        if (reqId !== sentenceTransReqId) return;
+        sentenceTranslationField.setLoading(false);
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      });
+  };
+
+  const applyExampleSentence = (sentence: string) => {
+    sentenceField.setSuggestion(sentence);
+    syncRefreshAvailability();
+    if (!sentenceTranslationField.isLocked() || sentenceTranslationField.isSuggestion()) {
+      sentenceTranslationField.unlock();
+      fetchSentenceTranslation(false);
+    }
+  };
+
+  const fetchExample = (forceCycle: boolean) => {
+    const word = wordInput.value.trim();
+    const wordKey = word.toLowerCase();
+
+    if (word.length < 2 || word.split(/\s+/).length > 4) {
+      exampleAbort?.abort();
+      exampleAbort = null;
+      sentenceField.setLoading(false);
+      sentenceField.clearSuggestionOnly();
+      sentenceTranslationField.clearSuggestionOnly();
+      return;
+    }
+
+    if (!forceCycle && sentenceField.isLocked()) return;
+
+    if (forceCycle && cachedExamplesWord === wordKey && cachedExamples.length > 1) {
+      cachedExampleIndex = (cachedExampleIndex + 1) % cachedExamples.length;
+      const next = cachedExamples[cachedExampleIndex];
+      if (next) {
+        applyExampleSentence(next);
+        return;
+      }
+    }
+
+    exampleAbort?.abort();
+    const reqId = ++exampleReqId;
+    exampleAbort = new AbortController();
+    sentenceField.setLoading(true);
+
+    void fetchExampleSentences(word, {
+      bypassCache: forceCycle && cachedExamples.length <= 1,
+      signal: exampleAbort.signal,
+    })
+      .then((list) => {
+        if (reqId !== exampleReqId) return;
+        sentenceField.setLoading(false);
+        cachedExamplesWord = wordKey;
+        cachedExamples = list;
+        cachedExampleIndex = 0;
+
+        const first = list[0];
+        if (!first) return;
+        if (!forceCycle && sentenceField.isLocked()) return;
+        applyExampleSentence(first);
+      })
+      .catch((error: unknown) => {
+        if (reqId !== exampleReqId) return;
+        sentenceField.setLoading(false);
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      });
+  };
+
+  const translationField = createSuggestibleField({
+    id: 'card-translation',
+    label: 'Tradução',
+    input: translationInput,
+    initialValue: card?.translation ?? '',
+    refreshTitle: 'Sugerir tradução',
+    onRefresh: () => fetchWordTranslation(true),
   });
 
-  const exampleSuggestion = createExampleSuggestionController({
-    targetInput: sentenceInput,
-    delayMs: 480,
-  });
-
-  const sentenceSuggestion = createSuggestionController({
-    targetInput: sentenceTranslationInput,
-    includeAlternatives: false,
-    delayMs: 520,
-    multiline: true,
-  });
-
-  const sentenceTranslationField = el(
-    'div',
-    {
-      className: 'field field--nested',
-      attrs: {
-        hidden: !card?.sentence && !card?.sentenceTranslation,
-      },
+  const sentenceField = createSuggestibleField({
+    id: 'card-sentence',
+    label: 'Frase',
+    optional: true,
+    input: sentenceInput,
+    initialValue: card?.sentence ?? '',
+    refreshTitle: 'Sugerir outra frase',
+    onUserInput: () => {
+      syncRefreshAvailability();
+      if (sentenceDebounce !== null) window.clearTimeout(sentenceDebounce);
+      sentenceDebounce = window.setTimeout(() => {
+        sentenceDebounce = null;
+        fetchSentenceTranslation(false);
+      }, 500);
     },
-    el(
-      'label',
-      { className: 'field__label', attrs: { for: 'card-sentence-translation' } },
-      'Tradução da frase ',
-      el('span', { className: 'field__optional', text: '(opcional)' }),
-    ),
-    sentenceTranslationInput,
-    sentenceSuggestion.container,
-  );
+    onClear: () => {
+      syncRefreshAvailability();
+      sentenceTranslationField.clearSuggestionOnly();
+    },
+    onRefresh: () => fetchExample(true),
+  });
+
+  const sentenceTranslationField = createSuggestibleField({
+    id: 'card-sentence-translation',
+    label: 'Tradução da frase',
+    optional: true,
+    input: sentenceTranslationInput,
+    initialValue: card?.sentenceTranslation ?? '',
+    refreshTitle: 'Sugerir tradução da frase',
+    onRefresh: () => fetchSentenceTranslation(true),
+  });
 
   wordInput.addEventListener('input', () => {
-    wordSuggestion.trigger(wordInput.value);
-    exampleSuggestion.trigger(wordInput.value);
+    syncRefreshAvailability();
+    if (wordDebounce !== null) window.clearTimeout(wordDebounce);
+
+    const word = wordInput.value.trim();
+    if (word.length < 2) {
+      wordTransAbort?.abort();
+      exampleAbort?.abort();
+      sentenceTransAbort?.abort();
+      translationField.setLoading(false);
+      sentenceField.setLoading(false);
+      sentenceTranslationField.setLoading(false);
+      translationField.clearSuggestionOnly();
+      sentenceField.clearSuggestionOnly();
+      sentenceTranslationField.clearSuggestionOnly();
+      return;
+    }
+
+    wordDebounce = window.setTimeout(() => {
+      wordDebounce = null;
+      fetchWordTranslation(false);
+      fetchExample(false);
+    }, 440);
   });
 
-  translationInput.addEventListener('input', () => {
-    wordSuggestion.syncSelection();
-  });
-
-  sentenceInput.addEventListener('input', () => {
-    const hasSentence = sentenceInput.value.trim().length > 0;
-    sentenceTranslationField.hidden = !hasSentence;
-    exampleSuggestion.syncSelection();
-    sentenceSuggestion.trigger(sentenceInput.value);
-  });
-
-  sentenceTranslationInput.addEventListener('input', () => {
-    sentenceSuggestion.syncSelection();
-  });
+  syncRefreshAvailability();
 
   if (card?.word && !card.sentence) {
-    exampleSuggestion.trigger(card.word);
-  }
-
-  if (card?.sentence && !card.sentenceTranslation) {
-    sentenceSuggestion.trigger(card.sentence);
+    fetchExample(false);
+  } else if (card?.sentence && !card.sentenceTranslation) {
+    fetchSentenceTranslation(false);
   }
 
   const errorText = el('p', {
@@ -470,30 +543,9 @@ export function renderCardModal(
       el('label', { className: 'field__label', text: 'Palavra', attrs: { for: 'card-word' } }),
       wordInput,
     ),
-    el(
-      'div',
-      { className: 'field' },
-      el('label', {
-        className: 'field__label',
-        text: 'Tradução',
-        attrs: { for: 'card-translation' },
-      }),
-      translationInput,
-      wordSuggestion.container,
-    ),
-    el(
-      'div',
-      { className: 'field' },
-      el(
-        'label',
-        { className: 'field__label', attrs: { for: 'card-sentence' } },
-        'Frase ',
-        el('span', { className: 'field__optional', text: '(opcional)' }),
-      ),
-      sentenceInput,
-      exampleSuggestion.container,
-    ),
-    sentenceTranslationField,
+    translationField.wrapper,
+    sentenceField.wrapper,
+    sentenceTranslationField.wrapper,
     errorText,
     el(
       'div',
@@ -520,7 +572,7 @@ export function renderCardModal(
   const dialog = el(
     'div',
     {
-      className: 'modal',
+      className: 'modal modal--card',
       attrs: {
         role: 'dialog',
         'aria-modal': 'true',
@@ -565,10 +617,8 @@ export function renderCardModal(
   return {
     element: backdrop,
     cleanup: () => {
+      clearTimersAndAborts();
       window.removeEventListener('keydown', handleKeyDown);
-      wordSuggestion.cleanup();
-      exampleSuggestion.cleanup();
-      sentenceSuggestion.cleanup();
     },
     focus: () => {
       wordInput.focus();

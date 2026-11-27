@@ -597,12 +597,15 @@ body.has-debug-dock .shell {
 
 .field__input {
   width: 100%;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background-color: var(--bg);
   font-size: 0.9375rem;
-  transition: border-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
 }
 
 .field__input:focus {
@@ -613,88 +616,92 @@ body.has-debug-dock .shell {
   color: var(--text-muted);
 }
 
+.field__input.is-suggestion {
+  color: var(--good-text);
+  background-color: var(--good-bg);
+  border-color: var(--good-border);
+  border-style: dashed;
+}
+
+.field__input.is-suggestion:focus {
+  border-style: solid;
+}
+
 .field__textarea {
   resize: vertical;
-  min-height: 68px;
+  min-height: 76px;
   line-height: 1.5;
 }
 
-.field--nested {
-  animation: fadeIn 150ms ease;
+.field__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.suggestion-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
+.field__badge {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--good-text);
+  opacity: 0.85;
   animation: fadeIn 140ms ease;
 }
 
-.suggestion-bar--multiline {
+.field__control {
+  display: flex;
   align-items: flex-start;
+  gap: 6px;
 }
 
-.suggestion-bar__label,
-.suggestion-bar__status {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  line-height: 1.6;
+.field__control .field__input {
+  flex: 1;
+  min-width: 0;
 }
 
-.suggestion-chip {
-  display: inline-flex;
+.field__actions {
+  display: flex;
   align-items: center;
-  max-width: 100%;
-  padding: 3px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background-color: var(--bg);
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-  text-align: left;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+  gap: 4px;
+  flex-shrink: 0;
+  padding-top: 2px;
 }
 
-.suggestion-chip:hover {
-  background-color: var(--surface-hover);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.suggestion-chip.is-applied {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-
-.suggestion-next {
+.field-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background-color: var(--bg);
+  background-color: var(--surface);
   color: var(--text-muted);
-  flex-shrink: 0;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
-    color 120ms ease;
+    color 120ms ease,
+    opacity 120ms ease;
 }
 
-.suggestion-next:hover {
+.field-action-btn:hover:not(:disabled) {
   background-color: var(--surface-hover);
   border-color: var(--border-strong);
   color: var(--text);
+}
+
+.field-action-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.field-action-btn.is-spinning svg {
+  animation: spin 700ms linear infinite;
+}
+
+.modal--card {
+  max-width: 580px;
 }
 
 .form-error {
@@ -1852,6 +1859,12 @@ body.has-debug-dock {
   }
 }
 
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes cardEnter {
   from {
     opacity: 0;
@@ -2172,6 +2185,11 @@ body.has-debug-dock {
   .modal__footer .btn {
     height: 42px;
     padding: 0 16px;
+  }
+
+  .field-action-btn {
+    width: 38px;
+    height: 38px;
   }
 
   /* Sessão de treino confortável para o polegar no mobile */

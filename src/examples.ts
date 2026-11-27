@@ -137,7 +137,7 @@ async function fetchFromGoogleExamples(word: string, signal?: AbortSignal): Prom
 
 export async function fetchExampleSentences(
   word: string,
-  options: { signal?: AbortSignal } = {},
+  options: { bypassCache?: boolean; signal?: AbortSignal } = {},
 ): Promise<string[]> {
   const cleaned = word.trim();
   if (cleaned.length < 2) return [];
@@ -145,8 +145,10 @@ export async function fetchExampleSentences(
   if (cleaned.split(/\s+/).length > 4) return [];
 
   const cacheKey = cleaned.toLowerCase();
-  const cached = cache.get(cacheKey);
-  if (cached) return cached;
+  if (!options.bypassCache) {
+    const cached = cache.get(cacheKey);
+    if (cached) return cached;
+  }
 
   const [dictExamples, googleExamples] = await Promise.all([
     fetchFromFreeDictionary(cleaned, options.signal),
