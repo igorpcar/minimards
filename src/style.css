@@ -480,6 +480,10 @@ body.has-debug-dock .shell {
   display: none;
 }
 
+.pagination--compact {
+  padding-top: 10px;
+}
+
 .pagination__btn {
   display: inline-flex;
   align-items: center;

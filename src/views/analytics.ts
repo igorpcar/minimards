@@ -1,9 +1,17 @@
 import { computeAnalytics, isCardMastered, type DifficultCardMetric } from '../analytics';
-import { iconChevronLeft, iconPlay, iconSearch, iconVolume } from '../icons';
+import {
+  iconChevronLeft,
+  iconChevronRight,
+  iconPlay,
+  iconSearch,
+  iconVolume,
+} from '../icons';
 import { isSpeechSupported, speakEnglish, stopSpeaking } from '../speech';
 import { DEFAULT_EASE_FACTOR, formatShortDueLabel, isCardDue } from '../srs';
 import type { Card, DailyActivity } from '../types';
 import { el } from '../utils';
+
+const DIFFICULT_PER_PAGE = 5;
 
 export interface AnalyticsViewCallbacks {
   onBack: () => void;
@@ -496,27 +504,109 @@ export function renderAnalyticsView(
       : null,
   );
 
-  const difficultContent = hasDifficult
-    ? el(
-        'ul',
-        { className: 'analytics-list' },
-        ...summary.difficultCards
-          .slice(0, 10)
-          .map((item) => renderDifficultRow(item, speechAvailable)),
-      )
-    : el('p', {
-        className: 'analytics-empty',
-        text:
-          summary.totalReviews > 0
-            ? 'Nenhuma palavra com falhas registradas até agora.'
-            : 'Treine seus cards para acompanhar onde você tem mais dificuldade.',
-      });
+  let difficultContent: HTMLElement;
+  let difficultPagination: HTMLElement | null = null;
+
+  if (hasDifficult) {
+    const difficultListContainer = el('div', { className: 'analytics-list-wrap' });
+    const paginationNav = el('nav', {
+      className: 'pagination pagination--compact',
+      attrs: { 'aria-label': 'Paginação de palavras difíceis' },
+    });
+
+    const totalPages = Math.max(1, Math.ceil(summary.difficultCards.length / DIFFICULT_PER_PAGE));
+    let difficultPage = 1;
+
+    const renderDifficultPage = () => {
+      const start = (difficultPage - 1) * DIFFICULT_PER_PAGE;
+      const pageItems = summary.difficultCards.slice(start, start + DIFFICULT_PER_PAGE);
+
+      difficultListContainer.replaceChildren(
+        el(
+          'ul',
+          { className: 'analytics-list card-list--page' },
+          ...pageItems.map((item) => renderDifficultRow(item, speechAvailable)),
+        ),
+      );
+
+      paginationNav.replaceChildren();
+      if (totalPages <= 1) {
+        paginationNav.hidden = true;
+        return;
+      }
+
+      const prevBtn = el(
+        'button',
+        {
+          className: 'pagination__btn',
+          attrs: {
+            type: 'button',
+            disabled: difficultPage <= 1,
+            'aria-label': 'Página anterior',
+            title: 'Página anterior',
+          },
+          on: {
+            click: () => {
+              if (difficultPage <= 1) return;
+              difficultPage -= 1;
+              renderDifficultPage();
+            },
+          },
+        },
+        iconChevronLeft(15),
+      );
+
+      const nextBtn = el(
+        'button',
+        {
+          className: 'pagination__btn',
+          attrs: {
+            type: 'button',
+            disabled: difficultPage >= totalPages,
+            'aria-label': 'Próxima página',
+            title: 'Próxima página',
+          },
+          on: {
+            click: () => {
+              if (difficultPage >= totalPages) return;
+              difficultPage += 1;
+              renderDifficultPage();
+            },
+          },
+        },
+        iconChevronRight(15),
+      );
+
+      paginationNav.hidden = false;
+      paginationNav.append(
+        prevBtn,
+        el('span', {
+          className: 'pagination__info',
+          text: `${difficultPage} / ${totalPages}`,
+        }),
+        nextBtn,
+      );
+    };
+
+    renderDifficultPage();
+    difficultContent = difficultListContainer;
+    difficultPagination = paginationNav;
+  } else {
+    difficultContent = el('p', {
+      className: 'analytics-empty',
+      text:
+        summary.totalReviews > 0
+          ? 'Nenhuma palavra com falhas registradas até agora.'
+          : 'Treine seus cards para acompanhar onde você tem mais dificuldade.',
+    });
+  }
 
   const difficultSection = el(
     'section',
     { className: 'analytics-section' },
     difficultHeader,
     difficultContent,
+    difficultPagination,
   );
 
   // 5. Mais dominadas (opcional quando já há cards com 2+ acertos seguidos)
