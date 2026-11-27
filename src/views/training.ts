@@ -5,6 +5,7 @@ import type { TrainingState } from '../types';
 import { el } from '../utils';
 
 const BASE_TRANSITION_MS = 480;
+const SENTENCE_AUTOPLAY_DELAY_MS = 1000;
 
 function getAnimationSpeed(): number {
   if (typeof window === 'undefined') return 1;
@@ -76,9 +77,13 @@ export function renderTrainingView(
 
   let isTransitioning = false;
   let transitionTimer: number | null = null;
+  let sentenceAutoplayTimer: number | null = null;
   let cardSurface: HTMLElement | null = null;
   let forgotBtn: HTMLButtonElement | null = null;
   let rememberBtn: HTMLButtonElement | null = null;
+  let revealBtn: HTMLButtonElement | null = null;
+  let wordAudioBtn: HTMLButtonElement | null = null;
+  let sentenceAudioBtn: HTMLButtonElement | null = null;
 
   const progressRatio = state.finished
     ? 1
@@ -107,7 +112,15 @@ export function renderTrainingView(
     attrs: { 'aria-hidden': 'true' },
   });
 
+  const clearSentenceAutoplayTimer = () => {
+    if (sentenceAutoplayTimer !== null) {
+      window.clearTimeout(sentenceAutoplayTimer);
+      sentenceAutoplayTimer = null;
+    }
+  };
+
   const clearTransitionTimer = () => {
+    clearSentenceAutoplayTimer();
     if (transitionTimer !== null) {
       window.clearTimeout(transitionTimer);
       transitionTimer = null;
@@ -119,6 +132,7 @@ export function renderTrainingView(
   const triggerAnswer = (remembered: boolean, fromSwipe = false) => {
     if (isTransitioning || state.finished || !currentCard) return;
     isTransitioning = true;
+    clearSentenceAutoplayTimer();
     stopSpeaking();
 
     const tone = remembered ? 'good' : 'bad';
@@ -148,6 +162,7 @@ export function renderTrainingView(
 
     if (forgotBtn) forgotBtn.disabled = true;
     if (rememberBtn) rememberBtn.disabled = true;
+    if (revealBtn) revealBtn.disabled = true;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -184,30 +199,40 @@ export function renderTrainingView(
 
     if (event.key === 'a' || event.key === 'A') {
       event.preventDefault();
-      speakEnglish(currentCard.word);
+      clearSentenceAutoplayTimer();
+      speakEnglish(currentCard.word, {
+        onStart: () => wordAudioBtn?.classList.add('is-speaking'),
+        onEnd: () => wordAudioBtn?.classList.remove('is-speaking'),
+      });
       return;
     }
 
     if ((event.key === 's' || event.key === 'S') && state.revealed && currentCard.sentence) {
       event.preventDefault();
-      speakEnglish(currentCard.sentence);
+      clearSentenceAutoplayTimer();
+      speakEnglish(currentCard.sentence, {
+        onStart: () => sentenceAudioBtn?.classList.add('is-speaking'),
+        onEnd: () => sentenceAudioBtn?.classList.remove('is-speaking'),
+      });
       return;
     }
 
-    if (!state.revealed) {
-      if (event.key === ' ' || event.key === 'Enter') {
-        event.preventDefault();
-        callbacks.onReveal();
-      }
-      return;
-    }
-
+    // Atalhos de resposta funcionam antes e depois de mostrar a resposta
     if (event.key === '1' || event.key === 'ArrowLeft') {
       event.preventDefault();
       triggerAnswer(false);
-    } else if (event.key === '2' || event.key === 'ArrowRight') {
+      return;
+    }
+
+    if (event.key === '2' || event.key === 'ArrowRight') {
       event.preventDefault();
       triggerAnswer(true);
+      return;
+    }
+
+    if (!state.revealed && (event.key === ' ' || event.key === 'Enter')) {
+      event.preventDefault();
+      callbacks.onReveal();
     }
   };
 
@@ -270,6 +295,11 @@ export function renderTrainingView(
       ),
     );
   } else {
+    wordAudioBtn = speechAvailable
+      ? createSpeakButton(currentCard.word, 'Ouvir palavra (A)')
+      : null;
+    wordAudioBtn?.addEventListener('click', clearSentenceAutoplayTimer);
+
     const wordRow = el(
       'div',
       { className: 'flashcard__word-row' },
@@ -278,8 +308,14 @@ export function renderTrainingView(
         text: currentCard.word,
         attrs: { lang: 'en' },
       }),
-      speechAvailable ? createSpeakButton(currentCard.word, 'Ouvir palavra (A)') : null,
+      wordAudioBtn,
     );
+
+    sentenceAudioBtn =
+      state.revealed && currentCard.sentence && speechAvailable
+        ? createSpeakButton(currentCard.sentence, 'Ouvir frase (S)', true)
+        : null;
+    sentenceAudioBtn?.addEventListener('click', clearSentenceAutoplayTimer);
 
     const answerBlock = state.revealed
       ? el(
@@ -302,9 +338,7 @@ export function renderTrainingView(
                     text: currentCard.sentence,
                     attrs: { lang: 'en' },
                   }),
-                  speechAvailable
-                    ? createSpeakButton(currentCard.sentence, 'Ouvir frase (S)', true)
-                    : null,
+                  sentenceAudioBtn,
                 ),
                 currentCard.sentenceTranslation
                   ? el('p', {
@@ -317,12 +351,18 @@ export function renderTrainingView(
         )
       : null;
 
+    let suppressNextClick = false;
+
     cardSurface = el(
       'article',
       {
         className: state.revealed ? 'flashcard is-revealed' : 'flashcard flashcard--enter',
         on: {
           click: () => {
+            if (suppressNextClick) {
+              suppressNextClick = false;
+              return;
+            }
             if (!state.revealed && !isTransitioning) {
               callbacks.onReveal();
             }
@@ -333,141 +373,135 @@ export function renderTrainingView(
       answerBlock,
     );
 
-    // Gesto de swipe no mobile após revelar a resposta (direita = Lembrei, esquerda = Não lembrei)
-    if (state.revealed) {
-      const surface = cardSurface;
-      let startX = 0;
-      let startY = 0;
-      let currentDx = 0;
-      let swipeLocked: 'none' | 'horizontal' | 'vertical' = 'none';
+    // Gesto de swipe no mobile (funciona antes e depois de revelar a resposta)
+    const surface = cardSurface;
+    let startX = 0;
+    let startY = 0;
+    let currentDx = 0;
+    let swipeLocked: 'none' | 'horizontal' | 'vertical' = 'none';
 
-      const resetSwipeVisual = (snapBack: boolean) => {
-        surface.classList.remove('is-swiping', 'is-swiping-good', 'is-swiping-bad');
-        if (snapBack) {
-          surface.classList.add('is-snapback');
-        }
-        surface.style.transform = '';
-      };
+    const resetSwipeVisual = (snapBack: boolean) => {
+      surface.classList.remove('is-swiping', 'is-swiping-good', 'is-swiping-bad');
+      if (snapBack) {
+        surface.classList.add('is-snapback');
+      }
+      surface.style.transform = '';
+    };
 
-      surface.addEventListener(
-        'touchstart',
-        (event) => {
-          if (isTransitioning || event.touches.length !== 1) return;
-          const target = event.target as HTMLElement | null;
-          if (target?.closest('button')) return;
-          const touch = event.touches[0];
-          if (!touch) return;
-          startX = touch.clientX;
-          startY = touch.clientY;
-          currentDx = 0;
-          swipeLocked = 'none';
-          surface.classList.remove('is-snapback');
-        },
-        { passive: true },
-      );
+    surface.addEventListener(
+      'touchstart',
+      (event) => {
+        if (isTransitioning || event.touches.length !== 1) return;
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('button')) return;
+        const touch = event.touches[0];
+        if (!touch) return;
+        startX = touch.clientX;
+        startY = touch.clientY;
+        currentDx = 0;
+        swipeLocked = 'none';
+        surface.classList.remove('is-snapback');
+      },
+      { passive: true },
+    );
 
-      surface.addEventListener(
-        'touchmove',
-        (event) => {
-          if (isTransitioning || swipeLocked === 'vertical' || event.touches.length !== 1) return;
-          const touch = event.touches[0];
-          if (!touch) return;
-          const dx = touch.clientX - startX;
-          const dy = touch.clientY - startY;
+    surface.addEventListener(
+      'touchmove',
+      (event) => {
+        if (isTransitioning || swipeLocked === 'vertical' || event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        if (!touch) return;
+        const dx = touch.clientX - startX;
+        const dy = touch.clientY - startY;
 
-          if (swipeLocked === 'none') {
-            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-            if (Math.abs(dy) > Math.abs(dx)) {
-              swipeLocked = 'vertical';
-              return;
-            }
-            swipeLocked = 'horizontal';
-            surface.classList.add('is-swiping');
-          }
-
-          currentDx = dx;
-          const damped = Math.max(-240, Math.min(240, dx));
-          const rotation = (damped * 0.032).toFixed(2);
-          surface.style.transform = `translateX(${damped}px) rotate(${rotation}deg)`;
-          surface.classList.toggle('is-swiping-good', damped > 24);
-          surface.classList.toggle('is-swiping-bad', damped < -24);
-        },
-        { passive: true },
-      );
-
-      surface.addEventListener(
-        'touchend',
-        () => {
-          if (swipeLocked !== 'horizontal' || isTransitioning) {
-            swipeLocked = 'none';
+        if (swipeLocked === 'none') {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx)) {
+            swipeLocked = 'vertical';
             return;
           }
-          const dx = currentDx;
-          swipeLocked = 'none';
-          currentDx = 0;
+          swipeLocked = 'horizontal';
+          surface.classList.add('is-swiping');
+        }
 
-          if (Math.abs(dx) >= 76) {
-            triggerAnswer(dx > 0, true);
-          } else {
-            resetSwipeVisual(true);
-          }
-        },
-        { passive: true },
-      );
+        currentDx = dx;
+        const damped = Math.max(-240, Math.min(240, dx));
+        const rotation = (damped * 0.032).toFixed(2);
+        surface.style.transform = `translateX(${damped}px) rotate(${rotation}deg)`;
+        surface.classList.toggle('is-swiping-good', damped > 24);
+        surface.classList.toggle('is-swiping-bad', damped < -24);
+      },
+      { passive: true },
+    );
 
-      surface.addEventListener(
-        'touchcancel',
-        () => {
+    surface.addEventListener(
+      'touchend',
+      () => {
+        if (swipeLocked !== 'horizontal' || isTransitioning) {
           swipeLocked = 'none';
-          currentDx = 0;
+          return;
+        }
+        const dx = currentDx;
+        swipeLocked = 'none';
+        currentDx = 0;
+        suppressNextClick = true;
+
+        if (Math.abs(dx) >= 76) {
+          triggerAnswer(dx > 0, true);
+        } else {
           resetSwipeVisual(true);
-        },
-        { passive: true },
-      );
-    }
+        }
+      },
+      { passive: true },
+    );
 
-    let controls: HTMLElement;
-    if (state.revealed) {
-      forgotBtn = el(
-        'button',
-        {
-          className: 'btn btn--response btn--forgot',
-          attrs: { type: 'button', title: 'Atalho: 1 ou ←' },
-          on: { click: () => triggerAnswer(false) },
-        },
-        el('span', { className: 'response-dot response-dot--bad', attrs: { 'aria-hidden': 'true' } }),
-        el('span', { text: 'Não lembrei' }),
-      );
+    surface.addEventListener(
+      'touchcancel',
+      () => {
+        swipeLocked = 'none';
+        currentDx = 0;
+        resetSwipeVisual(true);
+      },
+      { passive: true },
+    );
 
-      rememberBtn = el(
-        'button',
-        {
-          className: 'btn btn--response btn--remembered',
-          attrs: { type: 'button', title: 'Atalho: 2 ou →' },
-          on: { click: () => triggerAnswer(true) },
-        },
-        el('span', { className: 'response-dot response-dot--good', attrs: { 'aria-hidden': 'true' } }),
-        el('span', { text: 'Lembrei' }),
-      );
+    forgotBtn = el(
+      'button',
+      {
+        className: 'btn btn--response btn--forgot',
+        attrs: { type: 'button', title: 'Atalho: 1 ou ←' },
+        on: { click: () => triggerAnswer(false) },
+      },
+      el('span', { className: 'response-dot response-dot--bad', attrs: { 'aria-hidden': 'true' } }),
+      el('span', { text: 'Não lembrei' }),
+    );
 
-      controls = el(
-        'div',
-        { className: 'training__controls training__controls--revealed' },
-        forgotBtn,
-        rememberBtn,
-      );
-    } else {
-      controls = el(
-        'div',
-        { className: 'training__controls' },
-        el('button', {
+    rememberBtn = el(
+      'button',
+      {
+        className: 'btn btn--response btn--remembered',
+        attrs: { type: 'button', title: 'Atalho: 2 ou →' },
+        on: { click: () => triggerAnswer(true) },
+      },
+      el('span', { className: 'response-dot response-dot--good', attrs: { 'aria-hidden': 'true' } }),
+      el('span', { text: 'Lembrei' }),
+    );
+
+    revealBtn = !state.revealed
+      ? el('button', {
           className: 'btn btn--reveal',
           text: 'Mostrar resposta',
           attrs: { type: 'button', title: 'Atalho: Espaço' },
           on: { click: callbacks.onReveal },
-        }),
-      );
-    }
+        })
+      : null;
+
+    const controls = el(
+      'div',
+      { className: 'training__controls-stack' },
+      revealBtn,
+      el('div', { className: 'training__controls' }, forgotBtn, rememberBtn),
+    );
 
     const debugPanel = options.debugEnabled
       ? renderTrainingDebugPanel(state, options.now)
@@ -476,6 +510,27 @@ export function renderTrainingView(
     stage.append(cardSurface, controls);
     if (debugPanel) {
       stage.appendChild(debugPanel);
+    }
+
+    // Reproduz o áudio da palavra automaticamente assim que um novo card aparece
+    if (!state.revealed && speechAvailable) {
+      speakEnglish(currentCard.word, {
+        silentError: true,
+        onStart: () => wordAudioBtn?.classList.add('is-speaking'),
+        onEnd: () => wordAudioBtn?.classList.remove('is-speaking'),
+      });
+    } else if (state.revealed && currentCard.sentence && speechAvailable) {
+      // Ao mostrar a resposta, aguarda 1s e reproduz o áudio da frase automaticamente
+      const sentenceText = currentCard.sentence;
+      sentenceAutoplayTimer = window.setTimeout(() => {
+        sentenceAutoplayTimer = null;
+        if (isTransitioning) return;
+        speakEnglish(sentenceText, {
+          silentError: true,
+          onStart: () => sentenceAudioBtn?.classList.add('is-speaking'),
+          onEnd: () => sentenceAudioBtn?.classList.remove('is-speaking'),
+        });
+      }, SENTENCE_AUTOPLAY_DELAY_MS);
     }
   }
 

@@ -8,6 +8,7 @@ let toastTimer: number | null = null;
 
 export interface SpeakOptions {
   rate?: number;
+  silentError?: boolean;
   onStart?: () => void;
   onEnd?: () => void;
   onError?: () => void;
@@ -232,7 +233,9 @@ async function speakViaAudioFallback(text: string, finish: () => void, options: 
   if (isStillCurrent()) {
     finish();
     options.onError?.();
-    showAudioToast('Não foi possível reproduzir o áudio neste navegador.');
+    if (!options.silentError) {
+      showAudioToast('Não foi possível reproduzir o áudio neste navegador.');
+    }
   }
 }
 

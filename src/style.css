@@ -968,6 +968,7 @@ body.has-debug-dock .shell {
   border: 1px solid transparent;
   background-color: transparent;
   cursor: pointer;
+  touch-action: pan-y;
   will-change: transform, opacity;
   transition:
     background-color calc(240ms / var(--anim-speed, 1)) ease,
@@ -1183,6 +1184,16 @@ body.has-debug-dock .shell {
   line-height: 1.45;
 }
 
+.training__controls-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
 .training__controls {
   position: relative;
   z-index: 1;
@@ -1194,21 +1205,19 @@ body.has-debug-dock .shell {
   min-height: 44px;
 }
 
-.training__controls--revealed {
-  animation: answerRise calc(300ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+.btn--reveal {
+  height: 36px;
+  padding: 0 18px;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
 }
 
-.btn--reveal {
-  height: 42px;
-  padding: 0 24px;
+.btn--reveal:hover:not(:disabled) {
   border-color: var(--border);
   background-color: var(--surface);
   color: var(--text);
-}
-
-.btn--reveal:hover {
-  border-color: var(--border-strong);
-  background-color: var(--surface-hover);
 }
 
 .btn--response {
@@ -2238,16 +2247,21 @@ body.has-debug-dock {
     height: 36px;
   }
 
+  .training__controls-stack {
+    width: 100%;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
   .training__controls {
     width: 100%;
     gap: 10px;
-    padding-top: 8px;
   }
 
   .btn--reveal {
     width: 100%;
-    height: 48px;
-    font-size: 0.9375rem;
+    height: 40px;
+    font-size: 0.875rem;
   }
 
   .btn--response {
