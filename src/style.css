@@ -110,10 +110,10 @@ textarea:focus-visible {
 /* Home layout */
 .shell {
   width: 100%;
-  max-width: 680px;
+  max-width: 960px;
   height: 100dvh;
   margin: 0 auto;
-  padding: calc(28px + env(safe-area-inset-top, 0px)) 24px
+  padding: calc(28px + env(safe-area-inset-top, 0px)) 28px
     calc(20px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
@@ -312,7 +312,7 @@ body.has-debug-dock .shell {
   align-items: center;
   gap: 8px;
   flex: 1;
-  max-width: 280px;
+  max-width: 360px;
   height: 34px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
@@ -900,7 +900,7 @@ body.has-debug-dock .shell {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 680px;
+  max-width: 960px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -918,7 +918,7 @@ body.has-debug-dock .shell {
   z-index: 1;
   flex: 1;
   width: 100%;
-  max-width: 560px;
+  max-width: 720px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -1366,7 +1366,9 @@ body.has-debug-dock .shell {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 28px;
+  min-height: 36px;
+  margin-bottom: 24px;
+  flex-shrink: 0;
 }
 
 .analytics__back {
@@ -1382,10 +1384,18 @@ body.has-debug-dock .shell {
 }
 
 .analytics__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 44px;
+  align-items: start;
+  animation: fadeIn 180ms ease;
+}
+
+.analytics__col {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  animation: fadeIn 180ms ease;
+  gap: 28px;
 }
 
 .kpi-grid {
@@ -1696,7 +1706,7 @@ body.has-debug-dock {
   left: 16px;
   right: 16px;
   bottom: 14px;
-  max-width: 680px;
+  max-width: 960px;
   margin: 0 auto;
   padding: 10px 12px;
   border-radius: var(--radius-md);
@@ -2026,6 +2036,13 @@ body.has-debug-dock {
   }
 }
 
+@media (max-width: 780px) {
+  .analytics__body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+
 @media (max-width: 640px) {
   /* Evita zoom automático do Safari iOS ao focar campos */
   .search-input,
@@ -2040,7 +2057,8 @@ body.has-debug-dock {
       calc(16px + env(safe-area-inset-bottom, 0px));
   }
 
-  .header {
+  .header,
+  .analytics__header {
     gap: 10px;
     margin-bottom: 20px;
   }

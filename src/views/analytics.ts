@@ -340,15 +340,22 @@ export function renderAnalyticsView(
         )
       : null;
 
-  const content = el(
-    'main',
-    { className: 'analytics__body' },
+  const leftColumn = el(
+    'div',
+    { className: 'analytics__col analytics__col--left' },
     kpiGrid,
     distributionSection,
     activitySection,
+  );
+
+  const rightColumn = el(
+    'div',
+    { className: 'analytics__col analytics__col--right' },
     difficultSection,
     strongestSection,
   );
+
+  const content = el('main', { className: 'analytics__body' }, leftColumn, rightColumn);
 
   const root = el('div', { className: 'shell shell--scroll' }, header, content);
 
