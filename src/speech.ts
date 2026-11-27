@@ -30,15 +30,26 @@ function getAvailableVoices(): SpeechSynthesisVoice[] {
   }
 }
 
+function normalizeLang(lang: string): string {
+  return lang.replace(/_/g, '-').trim().toLowerCase();
+}
+
 function selectEnglishVoice(): SpeechSynthesisVoice | null {
   const voices = getAvailableVoices();
   if (voices.length === 0) return cachedVoice;
 
+  const isEnUs = (v: SpeechSynthesisVoice) => {
+    const lang = normalizeLang(v.lang);
+    return lang === 'en-us' || lang.startsWith('en-us-');
+  };
+
   const preferred =
-    voices.find((v) => v.lang === 'en-US' && /natural|google|samantha|aria|jenny/i.test(v.name)) ??
-    voices.find((v) => v.lang === 'en-US') ??
-    voices.find((v) => v.lang === 'en-GB') ??
-    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ??
+    voices.find((v) => isEnUs(v) && /natural|google|samantha|aria|jenny|united states/i.test(v.name)) ??
+    voices.find((v) => isEnUs(v) && !/network/i.test(v.name)) ??
+    voices.find(isEnUs) ??
+    voices.find((v) => normalizeLang(v.lang).startsWith('en-ca')) ??
+    voices.find((v) => normalizeLang(v.lang).startsWith('en-gb')) ??
+    voices.find((v) => normalizeLang(v.lang).startsWith('en')) ??
     null;
 
   cachedVoice = preferred;
@@ -176,7 +187,7 @@ async function fetchDictionaryAudioUrl(word: string): Promise<string | null> {
 async function speakViaAudioFallback(text: string, finish: () => void, options: SpeakOptions): Promise<void> {
   const encoded = encodeURIComponent(text);
   const candidateUrls = [
-    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=${encoded}`,
+    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-US&q=${encoded}`,
     `https://dict.youdao.com/dictvoice?audio=${encoded}&type=2`,
   ];
 
@@ -267,7 +278,7 @@ export function speakEnglish(text: string, options: SpeakOptions = {}): void {
 
     const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.voice = englishVoice;
-    utterance.lang = englishVoice.lang || 'en-US';
+    utterance.lang = englishVoice.lang ? englishVoice.lang.replace(/_/g, '-') : 'en-US';
     utterance.rate = options.rate ?? 0.94;
 
     let started = false;

@@ -174,7 +174,8 @@ export function renderHomeView(
             on: { click: () => callbacks.onStartTraining('all') },
           },
           iconPlay(13),
-          el('span', { text: 'Praticar todos' }),
+          el('span', { className: 'btn__label-full', text: 'Praticar todos' }),
+          el('span', { className: 'btn__label-short', text: 'Praticar' }),
         )
     : null;
 
@@ -221,12 +222,12 @@ export function renderHomeView(
     el(
       'button',
       {
-        className: 'btn btn--ghost',
-        attrs: { type: 'button' },
+        className: 'btn btn--ghost btn--new-card',
+        attrs: { type: 'button', 'aria-label': 'Novo card', title: 'Novo card' },
         on: { click: callbacks.onCreateClick },
       },
       iconPlus(15),
-      el('span', { text: 'Novo card' }),
+      el('span', { className: 'btn__label-full', text: 'Novo card' }),
     ),
     trainButton,
   );
@@ -277,6 +278,50 @@ export function renderHomeView(
 
     let currentQuery = searchQuery;
     let currentPage = Math.max(1, options.page);
+    let currentTotalPages = 1;
+
+    const goToPage = (targetPage: number) => {
+      const clamped = Math.min(Math.max(1, targetPage), currentTotalPages);
+      if (clamped === currentPage) return;
+      currentPage = clamped;
+      callbacks.onPageChange(currentPage);
+      renderPage();
+    };
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let trackingSwipe = false;
+
+    listContainer.addEventListener(
+      'touchstart',
+      (event) => {
+        if (event.touches.length !== 1 || currentTotalPages <= 1) return;
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('button, input, a')) return;
+        const touch = event.touches[0];
+        if (!touch) return;
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        trackingSwipe = true;
+      },
+      { passive: true },
+    );
+
+    listContainer.addEventListener(
+      'touchend',
+      (event) => {
+        if (!trackingSwipe) return;
+        trackingSwipe = false;
+        const touch = event.changedTouches[0];
+        if (!touch) return;
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+        if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          goToPage(dx < 0 ? currentPage + 1 : currentPage - 1);
+        }
+      },
+      { passive: true },
+    );
 
     const renderPage = () => {
       const normalized = currentQuery.trim().toLowerCase();
@@ -299,6 +344,7 @@ export function renderHomeView(
       paginationContainer.replaceChildren();
 
       if (filtered.length === 0) {
+        currentTotalPages = 1;
         paginationContainer.hidden = true;
         listContainer.appendChild(
           el('p', {
@@ -310,6 +356,7 @@ export function renderHomeView(
       }
 
       const totalPages = Math.max(1, Math.ceil(filtered.length / CARDS_PER_PAGE));
+      currentTotalPages = totalPages;
       const clampedPage = Math.min(Math.max(1, currentPage), totalPages);
       if (clampedPage !== currentPage) {
         currentPage = clampedPage;
@@ -338,12 +385,7 @@ export function renderHomeView(
             title: 'Página anterior',
           },
           on: {
-            click: () => {
-              if (currentPage <= 1) return;
-              currentPage -= 1;
-              callbacks.onPageChange(currentPage);
-              renderPage();
-            },
+            click: () => goToPage(currentPage - 1),
           },
         },
         iconChevronLeft(15),
@@ -360,12 +402,7 @@ export function renderHomeView(
             title: 'Próxima página',
           },
           on: {
-            click: () => {
-              if (currentPage >= totalPages) return;
-              currentPage += 1;
-              callbacks.onPageChange(currentPage);
-              renderPage();
-            },
+            click: () => goToPage(currentPage + 1),
           },
         },
         iconChevronRight(15),

@@ -116,14 +116,25 @@ export function renderTrainingView(
 
   let root: HTMLElement;
 
-  const triggerAnswer = (remembered: boolean) => {
+  const triggerAnswer = (remembered: boolean, fromSwipe = false) => {
     if (isTransitioning || state.finished || !currentCard) return;
     isTransitioning = true;
     stopSpeaking();
 
     const tone = remembered ? 'good' : 'bad';
     root.classList.add(`is-feedback-${tone}`);
-    cardSurface?.classList.add(`is-exiting-${tone}`);
+
+    if (fromSwipe && cardSurface) {
+      const surface = cardSurface;
+      surface.classList.remove('is-swiping', 'is-snapback');
+      surface.classList.add(`is-swipe-exiting-${tone}`);
+      const direction = remembered ? 1 : -1;
+      // Força reflow para a transição partir exatamente do pixel onde o dedo soltou
+      void surface.offsetWidth;
+      surface.style.transform = `translateX(${direction * 115}%) rotate(${direction * 9}deg)`;
+    } else {
+      cardSurface?.classList.add(`is-exiting-${tone}`);
+    }
 
     if (remembered) {
       rememberBtn?.classList.add('is-selected');
@@ -141,7 +152,8 @@ export function renderTrainingView(
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const delay = prefersReduced ? 120 : Math.round(BASE_TRANSITION_MS / getAnimationSpeed());
+    const baseMs = fromSwipe ? Math.round(BASE_TRANSITION_MS * 0.72) : BASE_TRANSITION_MS;
+    const delay = prefersReduced ? 120 : Math.round(baseMs / getAnimationSpeed());
 
     transitionTimer = window.setTimeout(() => {
       transitionTimer = null;
@@ -320,6 +332,99 @@ export function renderTrainingView(
       wordRow,
       answerBlock,
     );
+
+    // Gesto de swipe no mobile após revelar a resposta (direita = Lembrei, esquerda = Não lembrei)
+    if (state.revealed) {
+      const surface = cardSurface;
+      let startX = 0;
+      let startY = 0;
+      let currentDx = 0;
+      let swipeLocked: 'none' | 'horizontal' | 'vertical' = 'none';
+
+      const resetSwipeVisual = (snapBack: boolean) => {
+        surface.classList.remove('is-swiping', 'is-swiping-good', 'is-swiping-bad');
+        if (snapBack) {
+          surface.classList.add('is-snapback');
+        }
+        surface.style.transform = '';
+      };
+
+      surface.addEventListener(
+        'touchstart',
+        (event) => {
+          if (isTransitioning || event.touches.length !== 1) return;
+          const target = event.target as HTMLElement | null;
+          if (target?.closest('button')) return;
+          const touch = event.touches[0];
+          if (!touch) return;
+          startX = touch.clientX;
+          startY = touch.clientY;
+          currentDx = 0;
+          swipeLocked = 'none';
+          surface.classList.remove('is-snapback');
+        },
+        { passive: true },
+      );
+
+      surface.addEventListener(
+        'touchmove',
+        (event) => {
+          if (isTransitioning || swipeLocked === 'vertical' || event.touches.length !== 1) return;
+          const touch = event.touches[0];
+          if (!touch) return;
+          const dx = touch.clientX - startX;
+          const dy = touch.clientY - startY;
+
+          if (swipeLocked === 'none') {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+            if (Math.abs(dy) > Math.abs(dx)) {
+              swipeLocked = 'vertical';
+              return;
+            }
+            swipeLocked = 'horizontal';
+            surface.classList.add('is-swiping');
+          }
+
+          currentDx = dx;
+          const damped = Math.max(-240, Math.min(240, dx));
+          const rotation = (damped * 0.032).toFixed(2);
+          surface.style.transform = `translateX(${damped}px) rotate(${rotation}deg)`;
+          surface.classList.toggle('is-swiping-good', damped > 24);
+          surface.classList.toggle('is-swiping-bad', damped < -24);
+        },
+        { passive: true },
+      );
+
+      surface.addEventListener(
+        'touchend',
+        () => {
+          if (swipeLocked !== 'horizontal' || isTransitioning) {
+            swipeLocked = 'none';
+            return;
+          }
+          const dx = currentDx;
+          swipeLocked = 'none';
+          currentDx = 0;
+
+          if (Math.abs(dx) >= 76) {
+            triggerAnswer(dx > 0, true);
+          } else {
+            resetSwipeVisual(true);
+          }
+        },
+        { passive: true },
+      );
+
+      surface.addEventListener(
+        'touchcancel',
+        () => {
+          swipeLocked = 'none';
+          currentDx = 0;
+          resetSwipeVisual(true);
+        },
+        { passive: true },
+      );
+    }
 
     let controls: HTMLElement;
     if (state.revealed) {
