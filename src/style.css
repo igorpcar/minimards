@@ -276,6 +276,22 @@ body.has-debug-dock .shell {
   background-color: var(--surface-hover);
 }
 
+.icon-btn--danger:hover {
+  color: var(--bad-text);
+  background-color: var(--bad-bg);
+}
+
+.icon-btn--danger.is-confirming {
+  width: auto;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--bad-text);
+  background-color: var(--bad-bg);
+  border: 1px solid var(--bad-border);
+}
+
 .icon-btn--xs {
   width: 24px;
   height: 24px;

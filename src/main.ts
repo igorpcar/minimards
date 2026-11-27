@@ -493,6 +493,7 @@ function render(): void {
       {
         onCreateClick: openCreateModal,
         onEditClick: openEditModal,
+        onDeleteClick: (card) => handleDeleteCard(card.id),
         onStartTraining: (mode) => startTraining(mode),
         onOpenAnalytics: openAnalytics,
         onOpenSync: openSyncModal,

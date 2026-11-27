@@ -9,6 +9,7 @@ import {
   iconPlay,
   iconPlus,
   iconSearch,
+  iconTrash,
   iconVolume,
 } from '../icons';
 import { isSpeechSupported, speakEnglish } from '../speech';
@@ -21,6 +22,7 @@ const CARDS_PER_PAGE = 6;
 export interface HomeViewCallbacks {
   onCreateClick: () => void;
   onEditClick: (card: Card) => void;
+  onDeleteClick: (card: Card) => void;
   onStartTraining: (mode: TrainingMode) => void;
   onOpenAnalytics: () => void;
   onOpenSync: () => void;
@@ -60,9 +62,71 @@ function createAudioButton(text: string, label: string, compact = false): HTMLBu
   return btn;
 }
 
+function createDeleteButton(
+  card: Card,
+  onDeleteClick: (card: Card) => void,
+  onConfirmStart: (resetSelf: () => void) => void,
+): HTMLButtonElement {
+  let confirming = false;
+  let resetTimer: number | null = null;
+  const confirmLabel = el('span', { text: 'Excluir?' });
+
+  const reset = () => {
+    if (resetTimer !== null) {
+      window.clearTimeout(resetTimer);
+      resetTimer = null;
+    }
+    if (!confirming) return;
+    confirming = false;
+    btn.classList.remove('is-confirming');
+    btn.setAttribute('aria-label', `Excluir ${card.word}`);
+    btn.setAttribute('title', 'Excluir');
+    if (confirmLabel.parentNode === btn) {
+      btn.removeChild(confirmLabel);
+    }
+  };
+
+  const btn = el(
+    'button',
+    {
+      className: 'icon-btn icon-btn--danger',
+      attrs: {
+        type: 'button',
+        'aria-label': `Excluir ${card.word}`,
+        title: 'Excluir',
+      },
+      on: {
+        click: (event) => {
+          event.stopPropagation();
+          if (!confirming) {
+            onConfirmStart(reset);
+            confirming = true;
+            btn.classList.add('is-confirming');
+            btn.setAttribute('aria-label', `Confirmar exclusão de ${card.word}`);
+            btn.setAttribute('title', 'Clique novamente para excluir');
+            btn.appendChild(confirmLabel);
+            resetTimer = window.setTimeout(reset, 3500);
+            return;
+          }
+          reset();
+          onDeleteClick(card);
+        },
+        blur: () => {
+          reset();
+        },
+      },
+    },
+    iconTrash(15),
+  );
+
+  return btn;
+}
+
 function renderCardRow(
   card: Card,
   onEditClick: (card: Card) => void,
+  onDeleteClick: (card: Card) => void,
+  onConfirmStart: (resetSelf: () => void) => void,
   options: HomeViewOptions,
 ): HTMLLIElement {
   const speechAvailable = isSpeechSupported();
@@ -133,6 +197,7 @@ function renderCardRow(
       },
       iconEdit(15),
     ),
+    createDeleteButton(card, onDeleteClick, onConfirmStart),
   );
 
   return el(
@@ -296,6 +361,14 @@ export function renderHomeView(
     let currentQuery = searchQuery;
     let currentPage = Math.max(1, options.page);
     let currentTotalPages = 1;
+    let resetActiveDeleteConfirm: (() => void) | null = null;
+
+    const handleConfirmStart = (resetSelf: () => void) => {
+      if (resetActiveDeleteConfirm && resetActiveDeleteConfirm !== resetSelf) {
+        resetActiveDeleteConfirm();
+      }
+      resetActiveDeleteConfirm = resetSelf;
+    };
 
     const goToPage = (targetPage: number) => {
       const clamped = Math.min(Math.max(1, targetPage), currentTotalPages);
@@ -357,6 +430,9 @@ export function renderHomeView(
           ? `${filtered.length} de ${cards.length}`
           : `${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`;
 
+      resetActiveDeleteConfirm?.();
+      resetActiveDeleteConfirm = null;
+
       listContainer.replaceChildren();
       paginationContainer.replaceChildren();
 
@@ -386,7 +462,15 @@ export function renderHomeView(
       const list = el(
         'ul',
         { className: 'card-list card-list--page' },
-        ...pageCards.map((card) => renderCardRow(card, callbacks.onEditClick, options)),
+        ...pageCards.map((card) =>
+          renderCardRow(
+            card,
+            callbacks.onEditClick,
+            callbacks.onDeleteClick,
+            handleConfirmStart,
+            options,
+          ),
+        ),
       );
       listContainer.appendChild(list);
       listContainer.scrollTop = 0;
