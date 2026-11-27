@@ -117,3 +117,29 @@ export function iconBarChart(size = 16): SVGSVGElement {
     size,
   );
 }
+
+export function iconEye(size = 16): SVGSVGElement {
+  return svgIcon(
+    '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path>' +
+      '<circle cx="12" cy="12" r="3"></circle>',
+    size,
+  );
+}
+
+export function iconEyeOff(size = 20): SVGSVGElement {
+  return svgIcon(
+    '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>' +
+      '<path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>' +
+      '<path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>' +
+      '<line x1="2" y1="2" x2="22" y2="22"></line>',
+    size,
+  );
+}
+
+export function iconHeadphones(size = 15): SVGSVGElement {
+  return svgIcon(
+    '<path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>' +
+      '<path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>',
+    size,
+  );
+}

@@ -929,6 +929,25 @@ body.has-debug-dock .shell {
   color: var(--text-muted);
 }
 
+.training__top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.training__mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+}
+
+.training__mode-toggle.is-active {
+  color: var(--text);
+  background-color: var(--surface);
+  border-color: var(--border);
+}
+
 .training__stage {
   position: relative;
   z-index: 1;
@@ -1038,7 +1057,8 @@ body.has-debug-dock .shell {
     opacity calc(300ms / var(--anim-speed, 1)) ease;
 }
 
-.flashcard.is-swipe-exiting-good .flashcard__word {
+.flashcard.is-swipe-exiting-good .flashcard__word,
+.flashcard.is-swipe-exiting-good .flashcard__word-mask {
   color: var(--good-text);
   transition: color calc(180ms / var(--anim-speed, 1)) ease;
 }
@@ -1053,7 +1073,8 @@ body.has-debug-dock .shell {
     opacity calc(300ms / var(--anim-speed, 1)) ease;
 }
 
-.flashcard.is-swipe-exiting-bad .flashcard__word {
+.flashcard.is-swipe-exiting-bad .flashcard__word,
+.flashcard.is-swipe-exiting-bad .flashcard__word-mask {
   color: var(--bad-text);
   transition: color calc(180ms / var(--anim-speed, 1)) ease;
 }
@@ -1065,7 +1086,8 @@ body.has-debug-dock .shell {
   animation: cardExitGood calc(480ms / var(--anim-speed, 1)) cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-.flashcard.is-exiting-good .flashcard__word {
+.flashcard.is-exiting-good .flashcard__word,
+.flashcard.is-exiting-good .flashcard__word-mask {
   color: var(--good-text);
   transition: color calc(220ms / var(--anim-speed, 1)) ease;
 }
@@ -1077,7 +1099,8 @@ body.has-debug-dock .shell {
   animation: cardExitBad calc(480ms / var(--anim-speed, 1)) cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-.flashcard.is-exiting-bad .flashcard__word {
+.flashcard.is-exiting-bad .flashcard__word,
+.flashcard.is-exiting-bad .flashcard__word-mask {
   color: var(--bad-text);
   transition: color calc(220ms / var(--anim-speed, 1)) ease;
 }
@@ -1090,6 +1113,10 @@ body.has-debug-dock .shell {
   max-width: 100%;
 }
 
+.flashcard__word-row.is-masked {
+  gap: 14px;
+}
+
 .flashcard__word {
   margin: 0;
   font-size: clamp(2rem, 6vw, 3.25rem);
@@ -1097,6 +1124,50 @@ body.has-debug-dock .shell {
   letter-spacing: -0.035em;
   line-height: 1.15;
   word-break: break-word;
+}
+
+.flashcard__word--revealed {
+  animation: fadeIn calc(220ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard__word-mask {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 24px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background-color: var(--surface);
+  color: var(--text-muted);
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 100ms ease;
+}
+
+.flashcard__word-mask:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--text-muted);
+  background-color: var(--surface-hover);
+}
+
+.flashcard__word-mask:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.flashcard__word-mask-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flashcard__word-mask-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
 }
 
 .audio-pill {
@@ -2254,7 +2325,8 @@ body.has-debug-dock {
     white-space: nowrap;
   }
 
-  .btn--new-card {
+  .btn--new-card,
+  .btn--audio-train {
     width: 38px;
     padding: 0;
   }

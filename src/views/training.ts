@@ -1,5 +1,5 @@
 import { renderTrainingDebugPanel } from '../debug';
-import { iconVolume } from '../icons';
+import { iconEye, iconEyeOff, iconVolume } from '../icons';
 import { playFeedbackSound } from '../sound';
 import { isSpeechSupported, speakEnglish, stopSpeaking } from '../speech';
 import type { TrainingState } from '../types';
@@ -17,6 +17,8 @@ function getAnimationSpeed(): number {
 
 export interface TrainingViewCallbacks {
   onReveal: () => void;
+  onRevealWord: () => void;
+  onToggleAudioOnly: () => void;
   onAnswer: (remembered: boolean) => void;
   onPracticeAll: () => void;
   onExit: () => void;
@@ -25,6 +27,7 @@ export interface TrainingViewCallbacks {
 export interface TrainingViewOptions {
   now: number;
   debugEnabled: boolean;
+  isNewCard: boolean;
 }
 
 function createSpeakButton(text: string, label: string, subtle = false): HTMLButtonElement {
@@ -83,8 +86,11 @@ export function renderTrainingView(
   let forgotBtn: HTMLButtonElement | null = null;
   let rememberBtn: HTMLButtonElement | null = null;
   let revealBtn: HTMLButtonElement | null = null;
+  let wordMaskBtn: HTMLButtonElement | null = null;
   let wordAudioBtn: HTMLButtonElement | null = null;
   let sentenceAudioBtn: HTMLButtonElement | null = null;
+
+  const wordHidden = Boolean(state.audioOnly && !state.wordRevealed && !state.revealed);
 
   const progressRatio = state.finished
     ? 1
@@ -165,6 +171,7 @@ export function renderTrainingView(
     if (forgotBtn) forgotBtn.disabled = true;
     if (rememberBtn) rememberBtn.disabled = true;
     if (revealBtn) revealBtn.disabled = true;
+    if (wordMaskBtn) wordMaskBtn.disabled = true;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -232,6 +239,12 @@ export function renderTrainingView(
       return;
     }
 
+    if ((event.key === 'r' || event.key === 'R') && wordHidden) {
+      event.preventDefault();
+      callbacks.onRevealWord();
+      return;
+    }
+
     if (!state.revealed && (event.key === ' ' || event.key === 'Enter')) {
       event.preventDefault();
       callbacks.onReveal();
@@ -244,22 +257,54 @@ export function renderTrainingView(
     ? ''
     : `${Math.min(state.completedCount + 1, state.totalCount)} / ${state.totalCount}`;
 
+  const audioOnlyToggle = !state.finished
+    ? el(
+        'button',
+        {
+          className: state.audioOnly
+            ? 'btn-text training__mode-toggle is-active'
+            : 'btn-text training__mode-toggle',
+          attrs: {
+            type: 'button',
+            'aria-pressed': String(state.audioOnly),
+            title: state.audioOnly
+              ? 'Modo só áudio ativo — clique para mostrar palavras'
+              : 'Treinar sem ver as palavras (só áudio)',
+          },
+          on: {
+            click: () => {
+              if (!isTransitioning) {
+                callbacks.onToggleAudioOnly();
+              }
+            },
+          },
+        },
+        state.audioOnly ? iconEyeOff(14) : iconEye(14),
+        el('span', { text: 'Só áudio' }),
+      )
+    : null;
+
   const topBar = el(
     'header',
     { className: 'training__top' },
     el('span', { className: 'training__progress', text: progressText }),
-    el('button', {
-      className: 'btn-text',
-      text: 'Encerrar',
-      attrs: { type: 'button' },
-      on: {
-        click: () => {
-          clearTransitionTimer();
-          stopSpeaking();
-          callbacks.onExit();
+    el(
+      'div',
+      { className: 'training__top-actions' },
+      audioOnlyToggle,
+      el('button', {
+        className: 'btn-text',
+        text: 'Encerrar',
+        attrs: { type: 'button' },
+        on: {
+          click: () => {
+            clearTransitionTimer();
+            stopSpeaking();
+            callbacks.onExit();
+          },
         },
-      },
-    }),
+      }),
+    ),
   );
 
   const stage = el('main', { className: 'training__stage' }, ambientRing);
@@ -302,14 +347,45 @@ export function renderTrainingView(
       : null;
     wordAudioBtn?.addEventListener('click', clearSentenceAutoplayTimer);
 
-    const wordRow = el(
-      'div',
-      { className: 'flashcard__word-row' },
-      el('h1', {
-        className: 'flashcard__word',
+    let wordDisplay: HTMLElement;
+    if (wordHidden) {
+      wordMaskBtn = el(
+        'button',
+        {
+          className: 'flashcard__word-mask',
+          attrs: {
+            type: 'button',
+            'aria-label': 'Revelar palavra',
+            title: 'Revelar palavra (R)',
+          },
+          on: {
+            click: (event) => {
+              event.stopPropagation();
+              if (!isTransitioning) {
+                callbacks.onRevealWord();
+              }
+            },
+          },
+        },
+        el('span', { className: 'flashcard__word-mask-icon' }, iconEyeOff(34)),
+        el('span', { className: 'flashcard__word-mask-label', text: 'Revelar palavra' }),
+      );
+      wordDisplay = wordMaskBtn;
+    } else {
+      wordDisplay = el('h1', {
+        className:
+          state.audioOnly && state.wordRevealed && !state.revealed
+            ? 'flashcard__word flashcard__word--revealed'
+            : 'flashcard__word',
         text: currentCard.word,
         attrs: { lang: 'en' },
-      }),
+      });
+    }
+
+    const wordRow = el(
+      'div',
+      { className: wordHidden ? 'flashcard__word-row is-masked' : 'flashcard__word-row' },
+      wordDisplay,
       wordAudioBtn,
     );
 
@@ -358,7 +434,11 @@ export function renderTrainingView(
     cardSurface = el(
       'article',
       {
-        className: state.revealed ? 'flashcard is-revealed' : 'flashcard flashcard--enter',
+        className: state.revealed
+          ? 'flashcard is-revealed'
+          : options.isNewCard
+            ? 'flashcard flashcard--enter'
+            : 'flashcard',
         on: {
           click: () => {
             if (suppressNextClick) {
@@ -515,7 +595,7 @@ export function renderTrainingView(
     }
 
     // Reproduz o áudio da palavra automaticamente assim que um novo card aparece
-    if (!state.revealed && speechAvailable) {
+    if (!state.revealed && options.isNewCard && speechAvailable) {
       speakEnglish(currentCard.word, {
         silentError: true,
         onStart: () => wordAudioBtn?.classList.add('is-speaking'),

@@ -6,6 +6,7 @@ import {
   iconChevronRight,
   iconCloud,
   iconEdit,
+  iconHeadphones,
   iconPlay,
   iconPlus,
   iconSearch,
@@ -23,7 +24,7 @@ export interface HomeViewCallbacks {
   onCreateClick: () => void;
   onEditClick: (card: Card) => void;
   onDeleteClick: (card: Card) => void;
-  onStartTraining: (mode: TrainingMode) => void;
+  onStartTraining: (mode: TrainingMode, options?: { audioOnly?: boolean }) => void;
   onOpenAnalytics: () => void;
   onOpenSync: () => void;
   onSearchChange: (query: string) => void;
@@ -296,6 +297,30 @@ export function renderHomeView(
     iconBarChart(16),
   );
 
+  const audioTrainButton =
+    hasCards && isSpeechSupported()
+      ? el(
+          'button',
+          {
+            className: 'btn btn--ghost btn--audio-train',
+            attrs: {
+              type: 'button',
+              'aria-label': 'Treinar apenas com áudio',
+              title:
+                dueCount > 0
+                  ? 'Treinar devidos apenas com áudio (sem ver as palavras)'
+                  : 'Praticar todos apenas com áudio (sem ver as palavras)',
+            },
+            on: {
+              click: () =>
+                callbacks.onStartTraining(dueCount > 0 ? 'due' : 'all', { audioOnly: true }),
+            },
+          },
+          iconHeadphones(14),
+          el('span', { className: 'btn__label-full', text: 'Só áudio' }),
+        )
+      : null;
+
   const headerActions = el(
     'div',
     { className: 'header__actions' },
@@ -311,6 +336,7 @@ export function renderHomeView(
       iconPlus(15),
       el('span', { className: 'btn__label-full', text: 'Novo card' }),
     ),
+    audioTrainButton,
     trainButton,
   );
 

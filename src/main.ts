@@ -85,6 +85,7 @@ const state: AppState = {
 let activeCleanups: Array<() => void> = [];
 let syncDebounceTimer: number | null = null;
 let syncInFlight = false;
+let trainingCardFresh = false;
 
 function clearActiveCleanups(): void {
   for (const fn of activeCleanups) {
@@ -229,7 +230,10 @@ function closeAnalytics(): void {
   render();
 }
 
-function startTraining(requestedMode?: TrainingMode): void {
+function startTraining(
+  requestedMode?: TrainingMode,
+  options?: { audioOnly?: boolean },
+): void {
   if (state.cards.length === 0) return;
 
   const now = getNow();
@@ -258,8 +262,11 @@ function startTraining(requestedMode?: TrainingMode): void {
   state.cardModalOpen = false;
   state.syncModalOpen = false;
   state.editingCard = null;
+  trainingCardFresh = true;
   state.training = {
     mode,
+    audioOnly: options?.audioOnly ?? false,
+    wordRevealed: false,
     queue: shuffle(pool),
     totalCount: pool.length,
     completedCount: 0,
@@ -285,6 +292,27 @@ function revealCurrentCard(): void {
   state.training = {
     ...state.training,
     revealed: true,
+    wordRevealed: true,
+  };
+  render();
+}
+
+function revealCurrentWord(): void {
+  if (!state.training || state.training.finished || state.training.wordRevealed) return;
+  state.training = {
+    ...state.training,
+    wordRevealed: true,
+  };
+  render();
+}
+
+function toggleTrainingAudioOnly(): void {
+  if (!state.training || state.training.finished) return;
+  const nextAudioOnly = !state.training.audioOnly;
+  state.training = {
+    ...state.training,
+    audioOnly: nextAudioOnly,
+    wordRevealed: nextAudioOnly ? state.training.revealed : false,
   };
   render();
 }
@@ -322,14 +350,17 @@ function answerCurrentCard(remembered: boolean): void {
   let finished = false;
   if (remembered) {
     finished = remaining.length === 0;
+    trainingCardFresh = !finished;
     state.training = {
       ...state.training,
       queue: remaining,
       completedCount: state.training.completedCount + 1,
       revealed: false,
+      wordRevealed: false,
       finished,
     };
   } else {
+    trainingCardFresh = true;
     state.training = {
       ...state.training,
       queue: reinsertCard(remaining, updatedCard, 3),
@@ -337,6 +368,7 @@ function answerCurrentCard(remembered: boolean): void {
         ? state.training.lapsedIds
         : [...state.training.lapsedIds, currentCard.id],
       revealed: false,
+      wordRevealed: false,
       finished: false,
     };
   }
@@ -463,6 +495,9 @@ function render(): void {
   const dueCount = getDueCards(state.cards, now).length;
 
   if (state.view === 'training' && state.training) {
+    const isNewCard = trainingCardFresh;
+    trainingCardFresh = false;
+    const currentAudioOnly = state.training.audioOnly;
     const nextHint = state.training.finished
       ? formatNextSessionHint(state.cards, now)
       : null;
@@ -471,11 +506,13 @@ function render(): void {
       nextHint,
       {
         onReveal: revealCurrentCard,
+        onRevealWord: revealCurrentWord,
+        onToggleAudioOnly: toggleTrainingAudioOnly,
         onAnswer: answerCurrentCard,
-        onPracticeAll: () => startTraining('all'),
+        onPracticeAll: () => startTraining('all', { audioOnly: currentAudioOnly }),
         onExit: exitTraining,
       },
-      { now, debugEnabled: debugActive },
+      { now, debugEnabled: debugActive, isNewCard },
     );
     activeCleanups.push(trainingView.cleanup);
     root.appendChild(trainingView.element);
@@ -494,7 +531,7 @@ function render(): void {
         onCreateClick: openCreateModal,
         onEditClick: openEditModal,
         onDeleteClick: (card) => handleDeleteCard(card.id),
-        onStartTraining: (mode) => startTraining(mode),
+        onStartTraining: (mode, options) => startTraining(mode, options),
         onOpenAnalytics: openAnalytics,
         onOpenSync: openSyncModal,
         onSearchChange: (query) => {

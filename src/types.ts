@@ -62,6 +62,8 @@ export type TrainingMode = 'due' | 'all' | 'hard';
 
 export interface TrainingState {
   mode: TrainingMode;
+  audioOnly: boolean;
+  wordRevealed: boolean;
   queue: Card[];
   totalCount: number;
   completedCount: number;
