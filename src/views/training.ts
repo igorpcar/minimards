@@ -206,7 +206,7 @@ export function renderTrainingView(
       return;
     }
 
-    if (event.key === 'a' || event.key === 'A') {
+    if (event.key === ' ' || event.key === 'a' || event.key === 'A') {
       event.preventDefault();
       clearSentenceAutoplayTimer();
       speakEnglish(currentCard.word, {
@@ -245,9 +245,16 @@ export function renderTrainingView(
       return;
     }
 
-    if (!state.revealed && (event.key === ' ' || event.key === 'Enter')) {
-      event.preventDefault();
-      callbacks.onReveal();
+    if (event.key === 'Enter') {
+      if (wordHidden) {
+        event.preventDefault();
+        callbacks.onRevealWord();
+        return;
+      }
+      if (!state.revealed) {
+        event.preventDefault();
+        callbacks.onReveal();
+      }
     }
   };
 
@@ -343,7 +350,7 @@ export function renderTrainingView(
     );
   } else {
     wordAudioBtn = speechAvailable
-      ? createSpeakButton(currentCard.word, 'Ouvir palavra (A)')
+      ? createSpeakButton(currentCard.word, 'Ouvir palavra (Espaço)')
       : null;
     wordAudioBtn?.addEventListener('click', clearSentenceAutoplayTimer);
 
@@ -356,7 +363,7 @@ export function renderTrainingView(
           attrs: {
             type: 'button',
             'aria-label': 'Revelar palavra',
-            title: 'Revelar palavra (R)',
+            title: 'Revelar palavra (Enter)',
           },
           on: {
             click: (event) => {
@@ -573,7 +580,7 @@ export function renderTrainingView(
       ? el('button', {
           className: 'btn btn--reveal',
           text: 'Mostrar resposta',
-          attrs: { type: 'button', title: 'Atalho: Espaço' },
+          attrs: { type: 'button', title: 'Atalho: Enter' },
           on: { click: callbacks.onReveal },
         })
       : null;
