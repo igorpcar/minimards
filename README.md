@@ -2,6 +2,11 @@
 
 A minimalist flashcard web application for studying English vocabulary with spaced repetition. Built with TypeScript and Vite, with no runtime dependencies.
 
+<img width="999" height="801" alt="image" src="https://github.com/user-attachments/assets/7f5ddcfb-6537-424c-94ba-c3bb4e19080f" />
+
+<img width="1038" height="791" alt="image" src="https://github.com/user-attachments/assets/2b3b4617-52b7-4fae-bcea-435f8afa53a8" />
+
+
 ## Features
 
 - Flashcards with word, translation, and optional example sentence and sentence translation
