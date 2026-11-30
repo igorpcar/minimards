@@ -1,4 +1,4 @@
-/* Debug mode (oculto por padrão) */
+/* debug mode (hidden by default) */
 body.has-debug-dock {
   padding-bottom: 132px;
 }

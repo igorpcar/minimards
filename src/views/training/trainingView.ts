@@ -152,7 +152,7 @@ export function renderTrainingView(
       surface.classList.remove('is-swiping', 'is-snapback');
       surface.classList.add(`is-swipe-exiting-${tone}`);
       const direction = remembered ? 1 : -1;
-      // Força reflow para a transição partir exatamente do pixel onde o dedo soltou
+      // force reflow so the transition starts from the exact pixel where the finger released
       void surface.offsetWidth;
       surface.style.transform = `translateX(${direction * 115}%) rotate(${direction * 9}deg)`;
     } else {
@@ -226,7 +226,7 @@ export function renderTrainingView(
       return;
     }
 
-    // Atalhos de resposta funcionam antes e depois de mostrar a resposta
+    // answer shortcuts work both before and after revealing the answer
     if (event.key === '1' || event.key === 'ArrowLeft') {
       event.preventDefault();
       triggerAnswer(false);
@@ -462,7 +462,7 @@ export function renderTrainingView(
       answerBlock,
     );
 
-    // Gesto de swipe no mobile (funciona antes e depois de revelar a resposta)
+    // mobile swipe gesture (works both before and after revealing the answer)
     attachCardSwipeGesture(cardSurface, {
       isLocked: () => isTransitioning,
       onSwipeAnswer: (remembered) => triggerAnswer(remembered, true),
@@ -521,7 +521,7 @@ export function renderTrainingView(
       stage.appendChild(debugPanel);
     }
 
-    // Reproduz o áudio da palavra automaticamente assim que um novo card aparece
+    // autoplay word audio as soon as a new card appears
     if (!state.revealed && options.isNewCard && speechAvailable) {
       speakEnglish(currentCard.word, {
         silentError: true,
@@ -529,7 +529,7 @@ export function renderTrainingView(
         onEnd: () => wordAudioBtn?.classList.remove('is-speaking'),
       });
     } else if (state.revealed && currentCard.sentence && speechAvailable) {
-      // Ao mostrar a resposta, aguarda 1s e reproduz o áudio da frase automaticamente
+      // after revealing the answer, wait 1s and autoplay the sentence audio
       const sentenceText = currentCard.sentence;
       sentenceAutoplayTimer = window.setTimeout(() => {
         sentenceAutoplayTimer = null;

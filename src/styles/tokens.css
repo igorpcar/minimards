@@ -27,7 +27,7 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  /* Velocidade das animações do treino: 1 = normal, 2 = 2x mais rápido, 0.5 = 2x mais lento */
+  /* training animation speed: 1 = normal, 2 = 2x faster, 0.5 = 2x slower */
   --anim-speed: 0.7;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;

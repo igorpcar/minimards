@@ -1,4 +1,4 @@
-/* Home layout */
+/* home layout */
 .shell {
   width: 100%;
   max-width: 960px;
@@ -69,7 +69,7 @@ body.has-debug-dock .shell {
   gap: 8px;
 }
 
-/* Toolbar & list */
+/* toolbar & list */
 .toolbar {
   display: flex;
   align-items: center;
@@ -196,7 +196,7 @@ body.has-debug-dock .shell {
   color: var(--text-muted);
 }
 
-/* Empty state */
+/* empty state */
 .empty-state {
   flex: 1;
   display: flex;

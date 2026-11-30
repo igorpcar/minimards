@@ -88,7 +88,7 @@ async function parseGitHubError(response: Response): Promise<string> {
     const body = (await response.json()) as { message?: string };
     if (body.message) return `GitHub: ${body.message}`;
   } catch {
-    // fallback genérico
+    // generic fallback
   }
   return `Erro ao comunicar com o GitHub (HTTP ${response.status}).`;
 }

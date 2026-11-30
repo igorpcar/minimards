@@ -29,7 +29,7 @@ export interface ReviewOptions {
 }
 
 /**
- * SM-2 adaptado para resposta binária ("Lembrei" / "Não lembrei").
+ * adapted SM-2 algorithm for binary answers ("remembered" / "forgot").
  */
 export function calculateNextSrs(
   card: Card,
@@ -45,7 +45,7 @@ export function calculateNextSrs(
   const prevEase = card.srs?.easeFactor ?? DEFAULT_EASE_FACTOR;
 
   if (!remembered) {
-    // Se já errou este card na sessão atual, evita penalizar o easeFactor repetidamente.
+    // if this card already lapsed in the current session, avoid penalizing easeFactor again.
     const nextEase = hadLapsedInSession
       ? prevEase
       : clamp(roundTwo(prevEase - 0.2), MIN_EASE_FACTOR, MAX_EASE_FACTOR);
@@ -59,8 +59,8 @@ export function calculateNextSrs(
     };
   }
 
-  // Em prática antecipada ("Praticar todos"), lembrar de um card ainda não vencido
-  // preserva o agendamento futuro para não distorcer o intervalo já conquistado.
+  // during early practice ("practice all"), remembering a card that is not due yet
+  // preserves its future schedule so the earned interval is not distorted.
   if (isEarlyPractice && card.srs && card.srs.nextReviewAt > now && !hadLapsedInSession) {
     return {
       ...card.srs,
@@ -68,7 +68,7 @@ export function calculateNextSrs(
     };
   }
 
-  // Se lembrou após ter errado na mesma sessão, agenda para amanhã sem recuperar o easeFactor.
+  // if remembered after lapsing in the same session, schedule for tomorrow without restoring easeFactor.
   if (hadLapsedInSession) {
     return {
       repetitions: 1,

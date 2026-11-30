@@ -297,7 +297,7 @@ async function speakViaAudioFallback(text: string, finish: () => void, options: 
       audio.addEventListener('error', finish, { once: true });
       return;
     } catch {
-      // Tenta próximo provedor de áudio
+      // try the next audio provider
     }
   }
 
@@ -315,7 +315,7 @@ async function speakViaAudioFallback(text: string, finish: () => void, options: 
       audio.addEventListener('error', finish, { once: true });
       return;
     } catch {
-      // Continua para mensagem de indisponibilidade
+      // fall through to unavailability message
     }
   }
 
@@ -358,8 +358,8 @@ export function speakEnglish(text: string, options: SpeakOptions = {}): void {
   const voices = getAvailableVoices();
   const englishVoice = selectEnglishVoice();
 
-  // No Linux (Chrome/Firefox sem speech-dispatcher/espeak), getVoices() vem vazio
-  // ou não possui voz em inglês. Usa o fallback de áudio imediatamente no gesto do clique.
+  // on Linux (Chrome/Firefox without speech-dispatcher/espeak), getVoices() is empty
+  // or lacks an English voice; use the audio fallback immediately on click gesture.
   if (!hasNativeSpeech() || voices.length === 0 || !englishVoice) {
     void speakViaAudioFallback(cleaned, finish, options);
     return;
@@ -406,7 +406,7 @@ export function speakEnglish(text: string, options: SpeakOptions = {}): void {
       fallbackToAudio();
     };
 
-    // Se o speechSynthesis do SO travar silenciosamente, aciona o fallback automaticamente
+    // if OS speechSynthesis stalls silently, trigger the fallback automatically
     activeWatchdog = window.setTimeout(() => {
       if (!started) {
         fallbackToAudio();
@@ -419,7 +419,7 @@ export function speakEnglish(text: string, options: SpeakOptions = {}): void {
     window.speechSynthesis.speak(utterance);
   };
 
-  // No Chromium, chamar cancel() e speak() no mesmo tick pode descartar a nova fala
+  // in Chromium, calling cancel() and speak() in the same tick can drop the new utterance
   if (wasSpeakingNative) {
     activeDelayTimer = window.setTimeout(startNativeSpeech, 60);
   } else {

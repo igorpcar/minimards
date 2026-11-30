@@ -1,4 +1,4 @@
-/* Analytics view — minimalist progress & difficulty breakdown */
+/* analytics view — minimalist progress & difficulty breakdown */
 .analytics__header {
   display: flex;
   align-items: center;
@@ -311,7 +311,7 @@
   color: var(--text-muted);
 }
 
-/* Word statistics lookup (bottom-left of analytics) */
+/* word statistics lookup (bottom-left of analytics) */
 .word-lookup__box {
   max-width: none;
   height: 36px;

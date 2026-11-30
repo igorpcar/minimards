@@ -50,7 +50,7 @@ function computeStreakDays(activity: DailyActivity, now: number): number {
 
   let cursor = now;
   if (!hasActivityOn(cursor)) {
-    // Se ainda não treinou hoje, verifica se manteve a sequência até ontem
+    // if no training happened today yet, check if the streak held through yesterday
     cursor -= DAY_MS;
     if (!hasActivityOn(cursor)) return 0;
   }
@@ -95,7 +95,7 @@ export function getDifficultCardMetrics(cards: readonly Card[]): DifficultCardMe
     const forgot = card.stats?.forgot ?? 0;
     const easeFactor = card.srs?.easeFactor ?? DEFAULT_EASE_FACTOR;
 
-    // Considera difícil se já teve falhas registradas ou sofreu queda no easeFactor do SM-2
+    // consider difficult if there are recorded misses or the SM-2 easeFactor dropped
     if (forgot === 0 && easeFactor >= DEFAULT_EASE_FACTOR - 0.05) {
       continue;
     }

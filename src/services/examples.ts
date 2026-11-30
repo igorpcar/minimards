@@ -22,7 +22,7 @@ export function cleanExampleText(raw: string): string {
   const normalized = decoded.replace(/\s+/g, ' ').trim();
   if (!normalized) return '';
 
-  // Garante primeira letra maiúscula e pontuação final limpa quando ausente
+  // ensure a capitalized first letter and clean ending punctuation when missing
   const capitalized = normalized.charAt(0).toUpperCase() + normalized.slice(1);
   return /[.!?]["']?$/.test(capitalized) ? capitalized : `${capitalized}.`;
 }
@@ -40,7 +40,7 @@ function rankExamples(candidates: string[], maxCount = 6): string[] {
     valid.push(cleaned);
   }
 
-  // Prefere frases naturais de tamanho ideal para flashcards (~28 a 85 caracteres)
+  // prefer natural sentences of ideal length for flashcards (~28 to 85 chars)
   valid.sort((a, b) => {
     const score = (len: number) => {
       if (len >= 28 && len <= 85) return 0;
@@ -141,7 +141,7 @@ export async function fetchExampleSentences(
 ): Promise<string[]> {
   const cleaned = word.trim();
   if (cleaned.length < 2) return [];
-  // Evita buscar exemplos para textos que já parecem frases longas
+  // avoid fetching examples for inputs that already look like long sentences
   if (cleaned.split(/\s+/).length > 4) return [];
 
   const cacheKey = cleaned.toLowerCase();

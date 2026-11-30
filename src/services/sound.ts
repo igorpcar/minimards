@@ -71,7 +71,7 @@ function playTone(
 
 function scheduleFeedback(ctx: AudioContext, remembered: boolean): void {
   if (remembered) {
-    // Dois toques curtos ascendentes (D5 -> A5): limpo, leve e rápido (~165ms)
+    // two short ascending tones (D5 -> A5): clean, light, and quick (~165ms)
     playTone(ctx, {
       type: 'sine',
       startFreq: 587.33,
@@ -87,7 +87,7 @@ function scheduleFeedback(ctx: AudioContext, remembered: boolean): void {
       gain: 0.26,
     });
   } else {
-    // Dois tons descendentes com mais corpo e duração (~280ms): claro e enfático, sem ser estridente
+    // two descending tones with more body and duration (~280ms): clear and emphatic without being harsh
     playTone(ctx, {
       type: 'triangle',
       startFreq: 295,
@@ -125,7 +125,7 @@ function runWithAudioContext(callback: (ctx: AudioContext) => void): void {
       callback(ctx);
     }
   } catch {
-    // Ignora falhas de áudio para nunca interromper o fluxo de treino
+    // ignore audio failures so the training flow is never interrupted
   }
 }
 
@@ -135,7 +135,7 @@ export function playFeedbackSound(remembered: boolean): void {
 
 export function playSessionCompleteSound(): void {
   runWithAudioContext((ctx) => {
-    // Arpejo curto e leve em Ré maior (D5 -> F#5 -> A5 -> D6), ~470ms
+    // short, light D major arpeggio (D5 -> F#5 -> A5 -> D6), ~470ms
     const notes = [
       { freq: 587.33, offset: 0, duration: 0.11, gain: 0.2 },
       { freq: 739.99, offset: 0.075, duration: 0.12, gain: 0.22 },
