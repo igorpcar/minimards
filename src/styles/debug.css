@@ -30,7 +30,7 @@ body.has-debug-dock {
   position: fixed;
   left: 16px;
   right: 16px;
-  bottom: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   max-width: 960px;
   margin: 0 auto;
   padding: 10px 12px;

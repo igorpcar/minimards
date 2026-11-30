@@ -48,7 +48,7 @@ export function renderHomeView(
       ? el(
           'button',
           {
-            className: 'btn btn--primary',
+            className: 'btn btn--primary btn--train',
             attrs: { type: 'button' },
             on: { click: () => callbacks.onStartTraining('due') },
           },
@@ -59,7 +59,7 @@ export function renderHomeView(
       : el(
           'button',
           {
-            className: 'btn btn--ghost',
+            className: 'btn btn--ghost btn--train',
             attrs: {
               type: 'button',
               title: 'Todos os cards revisados hoje. Clique para praticar todos mesmo assim.',
@@ -142,15 +142,20 @@ export function renderHomeView(
             },
           },
           iconHeadphones(14),
-          el('span', { className: 'btn__label-full', text: 'Só áudio' }),
+          el('span', { className: 'btn__label-audio', text: 'Só áudio' }),
         )
       : null;
 
-  const headerActions = el(
+  const headerUtilities = el(
     'div',
-    { className: 'header__actions' },
+    { className: 'header__utilities' },
     analyticsButton,
     syncButton,
+  );
+
+  const headerPrimary = el(
+    'div',
+    { className: 'header__primary' },
     el(
       'button',
       {
@@ -160,6 +165,7 @@ export function renderHomeView(
       },
       iconPlus(15),
       el('span', { className: 'btn__label-full', text: 'Novo card' }),
+      el('span', { className: 'btn__label-short', text: 'Novo' }),
     ),
     audioTrainButton,
     trainButton,
@@ -167,14 +173,15 @@ export function renderHomeView(
 
   const header = el(
     'header',
-    { className: 'header' },
+    { className: hasCards ? 'header' : 'header header--empty' },
     el(
       'div',
       { className: 'brand' },
       iconBrandLogo(28),
       el('h1', { className: 'brand__name', text: 'minimards' }),
     ),
-    headerActions,
+    headerUtilities,
+    headerPrimary,
   );
 
   const main = el('main', { className: 'home__main' });

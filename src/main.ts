@@ -175,7 +175,9 @@ function render(): void {
   root.replaceChildren();
 
   const debugActive = IS_DEBUG_FEATURE_ENABLED && state.debug.enabled;
+  const modalOpen = state.view === 'home' && (state.cardModalOpen || state.syncModalOpen);
   document.body.classList.toggle('has-debug-dock', debugActive);
+  document.body.classList.toggle('has-modal-open', modalOpen);
 
   const now = getNow();
   const dueCount = getDueCards(state.cards, now).length;

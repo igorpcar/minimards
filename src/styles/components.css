@@ -226,14 +226,17 @@
 .audio-toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   transform: translate(-50%, 10px);
+  width: max-content;
+  max-width: calc(100vw - 32px);
   padding: 10px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background-color: var(--surface);
   color: var(--text-secondary);
   font-size: 0.8125rem;
+  text-align: center;
   box-shadow: var(--shadow-modal);
   opacity: 0;
   pointer-events: none;

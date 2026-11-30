@@ -28,8 +28,7 @@ body.has-debug-dock .shell {
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 8px;
   margin-bottom: 24px;
   flex-shrink: 0;
 }
@@ -45,6 +44,8 @@ body.has-debug-dock .shell {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  margin-right: auto;
+  min-width: 0;
 }
 
 .brand__logo {
@@ -61,7 +62,8 @@ body.has-debug-dock .shell {
   line-height: 1;
 }
 
-.header__actions {
+.header__utilities,
+.header__primary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -81,6 +83,8 @@ body.has-debug-dock .shell {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }

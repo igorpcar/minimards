@@ -8,6 +8,7 @@
   padding: 20px;
   background-color: var(--backdrop);
   backdrop-filter: blur(4px);
+  overscroll-behavior: contain;
   animation: fadeIn 140ms ease;
   z-index: 20;
 }
@@ -17,6 +18,8 @@
   max-width: 440px;
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 24px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
@@ -265,9 +268,10 @@
 
 .sync-summary__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
   font-size: 0.78rem;
   color: var(--text-muted);
 }
