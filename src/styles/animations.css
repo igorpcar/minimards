@@ -1,0 +1,198 @@
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0.7;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardExitGood {
+  0% {
+    opacity: 1;
+    transform: translateX(0) translateY(0) rotate(0deg) scale(1);
+  }
+  24% {
+    opacity: 1;
+    transform: translateX(8px) translateY(-3px) rotate(0.6deg) scale(1.015);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(58px) translateY(-10px) rotate(2.6deg) scale(0.96);
+  }
+}
+
+@keyframes cardExitBad {
+  0% {
+    opacity: 1;
+    transform: translateX(0) translateY(0) rotate(0deg) scale(1);
+  }
+  18% {
+    opacity: 1;
+    transform: translateX(-8px) translateY(0) rotate(-0.8deg) scale(1);
+  }
+  36% {
+    opacity: 1;
+    transform: translateX(5px) translateY(0) rotate(0.5deg) scale(0.995);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-54px) translateY(6px) rotate(-2.5deg) scale(0.95);
+  }
+}
+
+@keyframes cardExitBadSlide {
+  0% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-92px) rotate(-4deg) scale(0.96);
+  }
+}
+
+@keyframes cardExitGoodSlide {
+  0% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(92px) rotate(4deg) scale(0.96);
+  }
+}
+
+@keyframes washPulse {
+  0% {
+    opacity: 0;
+  }
+  32% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ringExpandGood {
+  0% {
+    opacity: 0.52;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.48);
+  }
+}
+
+@keyframes ringContractBad {
+  0% {
+    opacity: 0.48;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes dividerGrow {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes answerRise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawStroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flashcard--enter,
+  .flashcard.is-exiting-good,
+  .flashcard.is-exiting-bad,
+  .flashcard__divider,
+  .flashcard__translation,
+  .flashcard__sentence-block,
+  .training__controls--revealed,
+  .training__done {
+    animation-duration: 120ms !important;
+  }
+
+  .flashcard.is-exiting-good,
+  .flashcard.is-exiting-bad {
+    animation-name: fadeIn;
+    animation-direction: reverse;
+  }
+
+  .training__ring {
+    display: none;
+  }
+}

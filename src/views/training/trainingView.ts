@@ -1,9 +1,10 @@
-import { renderTrainingDebugPanel } from '../debug';
-import { iconEye, iconEyeOff, iconVolume } from '../icons';
-import { playFeedbackSound } from '../sound';
-import { isSpeechSupported, speakEnglish, stopSpeaking } from '../speech';
-import type { TrainingState } from '../types';
-import { el } from '../utils';
+import { renderTrainingDebugPanel } from '../../debug/debugPanel';
+import { playFeedbackSound } from '../../services/sound';
+import { isSpeechSupported, speakEnglish, stopSpeaking } from '../../services/speech';
+import type { TrainingState } from '../../types';
+import { iconEye, iconEyeOff, iconVolume } from '../../ui/icons';
+import { el } from '../../utils/dom';
+import { attachCardSwipeGesture } from './swipeGesture';
 
 const BASE_TRANSITION_MS = 480;
 const SENTENCE_AUTOPLAY_DELAY_MS = 1000;
@@ -160,9 +161,8 @@ export function renderTrainingView(
 
     if (remembered) {
       rememberBtn?.classList.add('is-selected');
-      const nextRatio = state.totalCount > 0
-        ? Math.min(1, (state.completedCount + 1) / state.totalCount)
-        : 1;
+      const nextRatio =
+        state.totalCount > 0 ? Math.min(1, (state.completedCount + 1) / state.totalCount) : 1;
       progressFill.style.transform = `scaleX(${nextRatio})`;
     } else {
       forgotBtn?.classList.add('is-selected');
@@ -463,96 +463,13 @@ export function renderTrainingView(
     );
 
     // Gesto de swipe no mobile (funciona antes e depois de revelar a resposta)
-    const surface = cardSurface;
-    let startX = 0;
-    let startY = 0;
-    let currentDx = 0;
-    let swipeLocked: 'none' | 'horizontal' | 'vertical' = 'none';
-
-    const resetSwipeVisual = (snapBack: boolean) => {
-      surface.classList.remove('is-swiping', 'is-swiping-good', 'is-swiping-bad');
-      if (snapBack) {
-        surface.classList.add('is-snapback');
-      }
-      surface.style.transform = '';
-    };
-
-    surface.addEventListener(
-      'touchstart',
-      (event) => {
-        if (isTransitioning || event.touches.length !== 1) return;
-        const target = event.target as HTMLElement | null;
-        if (target?.closest('button')) return;
-        const touch = event.touches[0];
-        if (!touch) return;
-        startX = touch.clientX;
-        startY = touch.clientY;
-        currentDx = 0;
-        swipeLocked = 'none';
-        surface.classList.remove('is-snapback');
-      },
-      { passive: true },
-    );
-
-    surface.addEventListener(
-      'touchmove',
-      (event) => {
-        if (isTransitioning || swipeLocked === 'vertical' || event.touches.length !== 1) return;
-        const touch = event.touches[0];
-        if (!touch) return;
-        const dx = touch.clientX - startX;
-        const dy = touch.clientY - startY;
-
-        if (swipeLocked === 'none') {
-          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-          if (Math.abs(dy) > Math.abs(dx)) {
-            swipeLocked = 'vertical';
-            return;
-          }
-          swipeLocked = 'horizontal';
-          surface.classList.add('is-swiping');
-        }
-
-        currentDx = dx;
-        const damped = Math.max(-240, Math.min(240, dx));
-        const rotation = (damped * 0.032).toFixed(2);
-        surface.style.transform = `translateX(${damped}px) rotate(${rotation}deg)`;
-        surface.classList.toggle('is-swiping-good', damped > 24);
-        surface.classList.toggle('is-swiping-bad', damped < -24);
-      },
-      { passive: true },
-    );
-
-    surface.addEventListener(
-      'touchend',
-      () => {
-        if (swipeLocked !== 'horizontal' || isTransitioning) {
-          swipeLocked = 'none';
-          return;
-        }
-        const dx = currentDx;
-        swipeLocked = 'none';
-        currentDx = 0;
+    attachCardSwipeGesture(cardSurface, {
+      isLocked: () => isTransitioning,
+      onSwipeAnswer: (remembered) => triggerAnswer(remembered, true),
+      onSuppressNextClick: () => {
         suppressNextClick = true;
-
-        if (Math.abs(dx) >= 76) {
-          triggerAnswer(dx > 0, true);
-        } else {
-          resetSwipeVisual(true);
-        }
       },
-      { passive: true },
-    );
-
-    surface.addEventListener(
-      'touchcancel',
-      () => {
-        swipeLocked = 'none';
-        currentDx = 0;
-        resetSwipeVisual(true);
-      },
-      { passive: true },
-    );
+    });
 
     forgotBtn = el(
       'button',
@@ -572,7 +489,10 @@ export function renderTrainingView(
         attrs: { type: 'button', title: 'Atalho: 2 ou →' },
         on: { click: () => triggerAnswer(true) },
       },
-      el('span', { className: 'response-dot response-dot--good', attrs: { 'aria-hidden': 'true' } }),
+      el('span', {
+        className: 'response-dot response-dot--good',
+        attrs: { 'aria-hidden': 'true' },
+      }),
       el('span', { text: 'Lembrei' }),
     );
 

@@ -8,8 +8,8 @@ import {
   saveActivity,
   saveCards,
   saveDeletedIds,
-} from './storage';
-import type { Card, CardSrs, CardStats, DailyActivity, DeletedMap, GistConfig } from './types';
+} from '../core/storage';
+import type { Card, CardSrs, CardStats, DailyActivity, DeletedMap, GistConfig } from '../types';
 
 const GIST_CONFIG_KEY = 'minimards:gist';
 const GIST_FILENAME = 'minimards.json';
@@ -451,7 +451,13 @@ export async function syncWithGist(config: GistConfig): Promise<SyncResult> {
   let pushed = false;
 
   if (!remote.hasFile || remoteFp !== mergedFp) {
-    await patchMinimardsGist(config.token, config.gistId, merged.cards, merged.deletedIds, merged.activity);
+    await patchMinimardsGist(
+      config.token,
+      config.gistId,
+      merged.cards,
+      merged.deletedIds,
+      merged.activity,
+    );
     pushed = true;
   }
 

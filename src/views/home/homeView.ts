@@ -1,22 +1,18 @@
-import { formatCardDebugLine } from '../debug';
+import { getDueCards } from '../../core/srs';
+import { isSpeechSupported } from '../../services/speech';
+import type { Card, SyncState, TrainingMode } from '../../types';
+import { renderPaginationControls } from '../../ui/components/pagination';
 import {
   iconBarChart,
   iconBrandLogo,
-  iconChevronLeft,
-  iconChevronRight,
   iconCloud,
-  iconEdit,
   iconHeadphones,
   iconPlay,
   iconPlus,
   iconSearch,
-  iconTrash,
-  iconVolume,
-} from '../icons';
-import { isSpeechSupported, speakEnglish } from '../speech';
-import { formatShortDueLabel, getDueCards } from '../srs';
-import type { Card, SyncState, TrainingMode } from '../types';
-import { el } from '../utils';
+} from '../../ui/icons';
+import { el } from '../../utils/dom';
+import { renderCardRow } from './cardRow';
 
 const CARDS_PER_PAGE = 6;
 
@@ -36,177 +32,6 @@ export interface HomeViewOptions {
   debugEnabled: boolean;
   sync: SyncState;
   page: number;
-}
-
-function createAudioButton(text: string, label: string, compact = false): HTMLButtonElement {
-  const btn = el(
-    'button',
-    {
-      className: compact ? 'icon-btn icon-btn--xs' : 'icon-btn',
-      attrs: {
-        type: 'button',
-        'aria-label': label,
-        title: label,
-      },
-      on: {
-        click: (event) => {
-          event.stopPropagation();
-          speakEnglish(text, {
-            onStart: () => btn.classList.add('is-speaking'),
-            onEnd: () => btn.classList.remove('is-speaking'),
-          });
-        },
-      },
-    },
-    iconVolume(compact ? 13 : 15),
-  );
-  return btn;
-}
-
-function createDeleteButton(
-  card: Card,
-  onDeleteClick: (card: Card) => void,
-  onConfirmStart: (resetSelf: () => void) => void,
-): HTMLButtonElement {
-  let confirming = false;
-  let resetTimer: number | null = null;
-  const confirmLabel = el('span', { text: 'Excluir?' });
-
-  const reset = () => {
-    if (resetTimer !== null) {
-      window.clearTimeout(resetTimer);
-      resetTimer = null;
-    }
-    if (!confirming) return;
-    confirming = false;
-    btn.classList.remove('is-confirming');
-    btn.setAttribute('aria-label', `Excluir ${card.word}`);
-    btn.setAttribute('title', 'Excluir');
-    if (confirmLabel.parentNode === btn) {
-      btn.removeChild(confirmLabel);
-    }
-  };
-
-  const btn = el(
-    'button',
-    {
-      className: 'icon-btn icon-btn--danger',
-      attrs: {
-        type: 'button',
-        'aria-label': `Excluir ${card.word}`,
-        title: 'Excluir',
-      },
-      on: {
-        click: (event) => {
-          event.stopPropagation();
-          if (!confirming) {
-            onConfirmStart(reset);
-            confirming = true;
-            btn.classList.add('is-confirming');
-            btn.setAttribute('aria-label', `Confirmar exclusão de ${card.word}`);
-            btn.setAttribute('title', 'Clique novamente para excluir');
-            btn.appendChild(confirmLabel);
-            resetTimer = window.setTimeout(reset, 3500);
-            return;
-          }
-          reset();
-          onDeleteClick(card);
-        },
-        blur: () => {
-          reset();
-        },
-      },
-    },
-    iconTrash(15),
-  );
-
-  return btn;
-}
-
-function renderCardRow(
-  card: Card,
-  onEditClick: (card: Card) => void,
-  onDeleteClick: (card: Card) => void,
-  onConfirmStart: (resetSelf: () => void) => void,
-  options: HomeViewOptions,
-): HTMLLIElement {
-  const speechAvailable = isSpeechSupported();
-
-  const wordLine = el(
-    'div',
-    { className: 'card-row__word-line' },
-    el('span', { className: 'card-row__word', text: card.word, attrs: { lang: 'en' } }),
-    el('span', { className: 'card-row__sep', text: '·', attrs: { 'aria-hidden': 'true' } }),
-    el('span', { className: 'card-row__translation', text: card.translation }),
-  );
-
-  const sentenceBlock = card.sentence
-    ? el(
-        'div',
-        { className: 'card-row__sentence-block' },
-        el(
-          'div',
-          { className: 'card-row__sentence-line' },
-          el('p', {
-            className: 'card-row__sentence',
-            text: card.sentence,
-            attrs: { lang: 'en' },
-          }),
-          speechAvailable ? createAudioButton(card.sentence, 'Ouvir frase', true) : null,
-        ),
-        card.sentenceTranslation
-          ? el('p', {
-              className: 'card-row__sentence-translation',
-              text: card.sentenceTranslation,
-            })
-          : null,
-      )
-    : null;
-
-  const debugLine = options.debugEnabled
-    ? el('p', {
-        className: 'card-row__debug',
-        text: formatCardDebugLine(card, options.now),
-      })
-    : null;
-
-  const dueLabel = formatShortDueLabel(card, options.now);
-
-  const actions = el(
-    'div',
-    { className: 'card-row__actions' },
-    dueLabel
-      ? el('span', {
-          className: 'card-row__due',
-          text: dueLabel,
-          attrs: { title: 'Próxima revisão agendada' },
-        })
-      : null,
-    speechAvailable ? createAudioButton(card.word, 'Ouvir palavra') : null,
-    el(
-      'button',
-      {
-        className: 'icon-btn',
-        attrs: {
-          type: 'button',
-          'aria-label': `Editar ${card.word}`,
-          title: 'Editar',
-        },
-        on: {
-          click: () => onEditClick(card),
-        },
-      },
-      iconEdit(15),
-    ),
-    createDeleteButton(card, onDeleteClick, onConfirmStart),
-  );
-
-  return el(
-    'li',
-    { className: 'card-row' },
-    el('div', { className: 'card-row__content' }, wordLine, sentenceBlock, debugLine),
-    actions,
-  );
 }
 
 export function renderHomeView(
@@ -501,49 +326,11 @@ export function renderHomeView(
       listContainer.appendChild(list);
       listContainer.scrollTop = 0;
 
-      const prevBtn = el(
-        'button',
-        {
-          className: 'pagination__btn',
-          attrs: {
-            type: 'button',
-            disabled: clampedPage <= 1,
-            'aria-label': 'Página anterior',
-            title: 'Página anterior',
-          },
-          on: {
-            click: () => goToPage(currentPage - 1),
-          },
-        },
-        iconChevronLeft(15),
-      );
-
-      const nextBtn = el(
-        'button',
-        {
-          className: 'pagination__btn',
-          attrs: {
-            type: 'button',
-            disabled: clampedPage >= totalPages,
-            'aria-label': 'Próxima página',
-            title: 'Próxima página',
-          },
-          on: {
-            click: () => goToPage(currentPage + 1),
-          },
-        },
-        iconChevronRight(15),
-      );
-
-      paginationContainer.hidden = false;
-      paginationContainer.append(
-        prevBtn,
-        el('span', {
-          className: 'pagination__info',
-          text: `${clampedPage} / ${totalPages}`,
-        }),
-        nextBtn,
-      );
+      renderPaginationControls(paginationContainer, {
+        page: clampedPage,
+        totalPages,
+        onPageChange: goToPage,
+      });
     };
 
     const searchInput = el('input', {

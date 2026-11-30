@@ -1,0 +1,578 @@
+/* Training view — ultra minimalist with green/red tactile feedback */
+.training {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 24px
+    calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+}
+
+.training__bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: transparent;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.training__bar-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background-color: var(--border-strong);
+  transition:
+    transform calc(480ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1),
+    background-color calc(320ms / var(--anim-speed, 1)) ease;
+}
+
+.training.is-feedback-good .training__bar-fill,
+.training__bar-fill.is-complete {
+  background-color: var(--good-solid);
+}
+
+.training.is-feedback-bad .training__bar-fill {
+  background-color: var(--bad-solid);
+}
+
+.training__wash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+}
+
+.training.is-feedback-good .training__wash {
+  background: radial-gradient(
+    circle at 62% 46%,
+    var(--good-wash) 0%,
+    transparent 62%
+  );
+  animation: washPulse calc(520ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.training.is-feedback-bad .training__wash {
+  background: radial-gradient(
+    circle at 38% 46%,
+    var(--bad-wash) 0%,
+    transparent 62%
+  );
+  animation: washPulse calc(520ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.training__top {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.training__progress {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.training__top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.training__mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+}
+
+.training__mode-toggle.is-active {
+  color: var(--text);
+  background-color: var(--surface);
+  border-color: var(--border);
+}
+
+.training__stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 32px 0 56px;
+}
+
+.training__ring {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 220px;
+  height: 220px;
+  margin-left: -110px;
+  margin-top: -110px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.training.is-feedback-good .training__ring {
+  border-color: var(--good-solid);
+  animation: ringExpandGood calc(520ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.training.is-feedback-bad .training__ring {
+  border-color: var(--bad-solid);
+  animation: ringContractBad calc(520ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.flashcard {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 24px;
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+  background-color: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+  will-change: transform, opacity;
+  transition:
+    background-color calc(240ms / var(--anim-speed, 1)) ease,
+    border-color calc(240ms / var(--anim-speed, 1)) ease,
+    box-shadow calc(240ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard--enter {
+  animation: cardEnter calc(380ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flashcard.is-revealed {
+  cursor: default;
+  touch-action: pan-y;
+}
+
+.flashcard.is-swiping {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.flashcard.is-swiping-good {
+  background-color: var(--good-bg);
+  border-color: var(--good-border);
+  box-shadow: 0 10px 30px var(--good-glow);
+}
+
+.flashcard.is-swiping-bad {
+  background-color: var(--bad-bg);
+  border-color: var(--bad-border);
+  box-shadow: 0 10px 30px var(--bad-glow);
+}
+
+.flashcard.is-snapback {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.flashcard.is-swipe-exiting-good {
+  background-color: var(--good-bg);
+  border-color: var(--good-border);
+  box-shadow: 0 12px 36px var(--good-glow);
+  opacity: 0;
+  transition:
+    transform calc(340ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity calc(300ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard.is-swipe-exiting-good .flashcard__word,
+.flashcard.is-swipe-exiting-good .flashcard__word-mask {
+  color: var(--good-text);
+  transition: color calc(180ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard.is-swipe-exiting-bad {
+  background-color: var(--bad-bg);
+  border-color: var(--bad-border);
+  box-shadow: 0 12px 36px var(--bad-glow);
+  opacity: 0;
+  transition:
+    transform calc(340ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity calc(300ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard.is-swipe-exiting-bad .flashcard__word,
+.flashcard.is-swipe-exiting-bad .flashcard__word-mask {
+  color: var(--bad-text);
+  transition: color calc(180ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard.is-exiting-good {
+  background-color: var(--good-bg);
+  border-color: var(--good-border);
+  box-shadow: 0 12px 36px var(--good-glow);
+  animation: cardExitGood calc(480ms / var(--anim-speed, 1)) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.flashcard.is-exiting-good .flashcard__word,
+.flashcard.is-exiting-good .flashcard__word-mask {
+  color: var(--good-text);
+  transition: color calc(220ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard.is-exiting-bad {
+  background-color: var(--bad-bg);
+  border-color: var(--bad-border);
+  box-shadow: 0 12px 36px var(--bad-glow);
+  animation: cardExitBad calc(480ms / var(--anim-speed, 1)) cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.flashcard.is-exiting-bad .flashcard__word,
+.flashcard.is-exiting-bad .flashcard__word-mask {
+  color: var(--bad-text);
+  transition: color calc(220ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard__word-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.flashcard__word-row.is-masked {
+  gap: 14px;
+}
+
+.flashcard__word {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  word-break: break-word;
+}
+
+.flashcard__word--revealed {
+  animation: fadeIn calc(220ms / var(--anim-speed, 1)) ease;
+}
+
+.flashcard__word-mask {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 24px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background-color: var(--surface);
+  color: var(--text-muted);
+  transition:
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 100ms ease;
+}
+
+.flashcard__word-mask:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--text-muted);
+  background-color: var(--surface-hover);
+}
+
+.flashcard__word-mask:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.flashcard__word-mask-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flashcard__word-mask-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.audio-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    transform 100ms ease;
+}
+
+.audio-pill:hover {
+  border-color: var(--border-strong);
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+
+.audio-pill:active {
+  transform: scale(0.95);
+}
+
+.audio-pill--subtle {
+  width: 30px;
+  height: 30px;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-muted);
+}
+
+.audio-pill--subtle:hover {
+  border-color: var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.flashcard__answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.flashcard__divider {
+  width: 36px;
+  height: 1px;
+  background-color: var(--border-strong);
+  margin: 24px 0;
+  animation: dividerGrow calc(320ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.flashcard__translation {
+  margin: 0;
+  font-size: clamp(1.25rem, 3.2vw, 1.5rem);
+  font-weight: 400;
+  color: var(--text-secondary);
+  letter-spacing: -0.015em;
+  animation: answerRise calc(320ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1)
+    calc(50ms / var(--anim-speed, 1)) backwards;
+}
+
+.flashcard__sentence-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 20px;
+  max-width: 460px;
+  animation: answerRise calc(340ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1)
+    calc(100ms / var(--anim-speed, 1)) backwards;
+}
+
+.flashcard__sentence-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.flashcard__sentence {
+  margin: 0;
+  font-size: 0.975rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.flashcard__sentence-translation {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  opacity: 0.75;
+  line-height: 1.45;
+}
+
+.training__controls-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.training__controls {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+}
+
+.btn--reveal {
+  height: 36px;
+  padding: 0 18px;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.btn--reveal:hover:not(:disabled) {
+  border-color: var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.btn--response {
+  height: 42px;
+  min-width: 146px;
+  padding: 0 20px;
+  border-color: var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+}
+
+.btn--response:disabled {
+  cursor: default;
+}
+
+.response-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  transition: transform 160ms ease, opacity 160ms ease;
+}
+
+.response-dot--bad {
+  background-color: var(--bad-solid);
+  opacity: 0.65;
+}
+
+.response-dot--good {
+  background-color: var(--good-solid);
+  opacity: 0.65;
+}
+
+.btn--forgot:hover,
+.btn--forgot.is-selected {
+  background-color: var(--bad-bg);
+  border-color: var(--bad-border);
+  color: var(--bad-text);
+}
+
+.btn--forgot:hover .response-dot--bad,
+.btn--forgot.is-selected .response-dot--bad {
+  opacity: 1;
+  transform: scale(1.25);
+}
+
+.btn--forgot.is-selected {
+  box-shadow: 0 0 0 3px var(--bad-glow);
+}
+
+.btn--remembered:hover,
+.btn--remembered.is-selected {
+  background-color: var(--good-bg);
+  border-color: var(--good-border);
+  color: var(--good-text);
+}
+
+.btn--remembered:hover .response-dot--good,
+.btn--remembered.is-selected .response-dot--good {
+  opacity: 1;
+  transform: scale(1.25);
+}
+
+.btn--remembered.is-selected {
+  box-shadow: 0 0 0 3px var(--good-glow);
+}
+
+.training__done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 24px;
+  animation: cardEnter calc(380ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.training__done-mark {
+  color: var(--good-solid);
+}
+
+.done-mark__circle {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: drawStroke calc(560ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.done-mark__check {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: drawStroke calc(340ms / var(--anim-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1)
+    calc(240ms / var(--anim-speed, 1)) forwards;
+}
+
+.training__done-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.training__done-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.training__done-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.training__done-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

@@ -1,0 +1,64 @@
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --surface-hover: #f4f4f5;
+  --text: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #8a8a93;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --accent: #18181b;
+  --accent-text: #fafafa;
+  --accent-hover: #27272a;
+  --good-bg: #f0fdf4;
+  --good-border: #bbf7d0;
+  --good-text: #166534;
+  --good-solid: #16a34a;
+  --good-glow: rgba(22, 163, 74, 0.14);
+  --good-wash: rgba(22, 163, 74, 0.12);
+  --bad-bg: #fef2f2;
+  --bad-border: #fecaca;
+  --bad-text: #991b1b;
+  --bad-solid: #dc2626;
+  --bad-glow: rgba(220, 38, 38, 0.14);
+  --bad-wash: rgba(220, 38, 38, 0.11);
+  --backdrop: rgba(24, 24, 27, 0.32);
+  --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.12);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  /* Velocidade das animações do treino: 1 = normal, 2 = 2x mais rápido, 0.5 = 2x mais lento */
+  --anim-speed: 0.7;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c0c0e;
+    --surface: #141417;
+    --surface-hover: #1d1d22;
+    --text: #f4f4f5;
+    --text-secondary: #b4b4bd;
+    --text-muted: #71717a;
+    --border: #242429;
+    --border-strong: #32323a;
+    --accent: #f4f4f5;
+    --accent-text: #0c0c0e;
+    --accent-hover: #e4e4e7;
+    --good-bg: rgba(22, 163, 74, 0.14);
+    --good-border: rgba(34, 197, 94, 0.34);
+    --good-text: #86efac;
+    --good-solid: #22c55e;
+    --good-glow: rgba(34, 197, 94, 0.22);
+    --good-wash: rgba(34, 197, 94, 0.16);
+    --bad-bg: rgba(220, 38, 38, 0.14);
+    --bad-border: rgba(248, 113, 113, 0.34);
+    --bad-text: #fca5a5;
+    --bad-solid: #ef4444;
+    --bad-glow: rgba(239, 68, 68, 0.22);
+    --bad-wash: rgba(239, 68, 68, 0.16);
+    --backdrop: rgba(0, 0, 0, 0.62);
+    --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+}

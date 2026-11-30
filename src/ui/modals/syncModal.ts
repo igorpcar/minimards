@@ -1,6 +1,6 @@
+import type { SyncState } from '../../types';
+import { el } from '../../utils/dom';
 import { iconClose, iconRefresh } from '../icons';
-import type { SyncState } from '../types';
-import { el } from '../utils';
 
 const GITHUB_TOKEN_URL =
   'https://github.com/settings/tokens/new?scopes=gist&description=minimards';

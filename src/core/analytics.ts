@@ -1,6 +1,6 @@
+import type { Card, DailyActivity } from '../types';
 import { DEFAULT_EASE_FACTOR, isCardDue } from './srs';
 import { formatDateKey } from './storage';
-import type { Card, DailyActivity } from './types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

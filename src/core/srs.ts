@@ -1,4 +1,4 @@
-import type { Card, CardSrs } from './types';
+import type { Card, CardSrs } from '../types';
 
 export const DEFAULT_EASE_FACTOR = 2.5;
 export const MIN_EASE_FACTOR = 1.3;
